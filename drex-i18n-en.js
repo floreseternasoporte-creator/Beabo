@@ -12,7 +12,7 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
-"Mostrar este hilo":"Show this thread","Legal y Vega":"Legal and Vega","La empresa detrás de Drex":"The company behind Drex","Esto es Vega":"This is Vega","Trabaja en Vega":"Work at Vega",
+"Mostrar este hilo":"Show this thread","Cuenta asociada a":"Account linked to","Cuentas asociadas":"Linked accounts","Solicitudes recibidas":"Requests received","Solicitudes enviadas":"Requests sent","Aceptar":"Accept","Rechazar":"Decline","Quitar":"Remove","Cancelar":"Cancel","Inicia sesión para asociar cuentas.":"Sign in to link accounts.","Cargando…":"Loading…","Todavía no tienes cuentas asociadas.":"You have no linked accounts yet.","No se pudo cargar. Inténtalo de nuevo.":"Could not load. Try again.","No encontramos esa cuenta.":"We could not find that account.","No puedes asociarte contigo.":"You cannot link to yourself.","Esa cuenta ya está asociada.":"That account is already linked.","Solicitud enviada.":"Request sent.","No se pudo enviar. Inténtalo de nuevo.":"Could not send. Try again.","quiere asociar su cuenta contigo.":"wants to link their account with yours.","aceptó asociar su cuenta contigo.":"accepted linking their account with yours.","Legal y Vega":"Legal and Vega","La empresa detrás de Drex":"The company behind Drex","Esto es Vega":"This is Vega","Trabaja en Vega":"Work at Vega",
 "A quién seguir":"Who to follow",
 "Solicitado":"Requested",
 "Todas":"All",
