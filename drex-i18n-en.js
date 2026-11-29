@@ -13,6 +13,7 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Te sigue":"Follows you",
 "Seguido por":"Followed by",
 "y {n} más":"and {n} more",
 "Activar avisos de esta cuenta":"Turn on notifications for this account",
