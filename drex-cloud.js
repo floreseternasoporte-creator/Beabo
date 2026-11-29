@@ -3767,6 +3767,8 @@ function withCredRetry(opFn) {
       var delay = expMs - Date.now() - 5 * 60 * 1000;
       if (delay < 60000) delay = 60000;
       refreshTimer = setTimeout(function () {
+        var refreshAttempts = 0;
+        var doRefresh = function () {
         cognitoUser.refreshSession(session.getRefreshToken(), function (err, newSession) {
           if (!err && newSession) {
             configureAwsCredentials(newSession.getIdToken()).catch(function (credErr) {
@@ -3780,9 +3782,21 @@ function withCredRetry(opFn) {
             });
             scheduleTokenRefresh(cognitoUser, newSession);
           } else {
-            handleExpiredSession();
+            // Un corte de red al refrescar no debe expulsar al usuario:
+            // se reintenta con espera creciente y solo se cierra la
+            // sesión si Cognito rechaza el refresh token.
+            var code = (err && (err.code || err.name)) || '';
+            var authDead = code === 'NotAuthorizedException' || code === 'InvalidParameterException' || code === 'UserNotFoundException';
+            if (!authDead && refreshAttempts < 4) {
+              refreshAttempts++;
+              refreshTimer = setTimeout(doRefresh, [30000, 60000, 120000, 240000][refreshAttempts - 1]);
+            } else {
+              handleExpiredSession();
+            }
           }
         });
+        };
+        doRefresh();
       }, delay);
     } catch (e) { /* best-effort */ }
   }
@@ -5171,10 +5185,13 @@ function withCredRetry(opFn) {
 
   function retryOrFail(cu, attempt, runId, reason) {
     if (runId !== restoreSeq) return;
-    if (reason === 'network' && attempt < 2) {
-      // Reintentos con espera creciente: la red del teléfono a veces aún no
-      // está lista al abrir la app. Una sesión vencida no se reintenta.
-      setTimeout(function () { attemptRestore(cu, attempt + 1, runId); }, attempt === 0 ? 2000 : 5000);
+    if (reason === 'network' && attempt < 5) {
+      // Reintentos con espera creciente: en redes móviles flojas el
+      // refresco de sesión puede tardar; expulsar al login por un corte
+      // breve de red es el fallo que reportan los usuarios. Una sesión
+      // vencida no se reintenta.
+      var waits = [2000, 5000, 10000, 15000, 20000];
+      setTimeout(function () { attemptRestore(cu, attempt + 1, runId); }, waits[attempt] || 20000);
       return;
     }
     signalRestoreFailed(reason);
