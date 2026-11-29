@@ -12,6 +12,12 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Ver votos positivos":"See positive votes",
+"Ver citas":"See quotes",
+"Citas":"Quotes",
+"Aún no hay votos positivos.":"No positive votes yet.",
+"Aún nadie citó esta publicación.":"No one has quoted this post yet.",
+"No se pudo cargar. Inténtalo de nuevo.":"Couldn't load. Try again.",
 "Drex Plus aún no está disponible en tu país.":"Drex Plus is not available in your country yet.",
 /* C269-PERFIL-TABS */
 "Respuestas":"Replies",
