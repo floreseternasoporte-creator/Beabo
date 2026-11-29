@@ -13,6 +13,7 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Se unió en {date}":"Joined {date}",
 "Indicador de escritura":"Typing indicator",
 "Muestra cuándo estás escribiendo.":"Show when you are typing.",
 "Quitar seguidor":"Remove follower",
