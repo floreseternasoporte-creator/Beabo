@@ -13,6 +13,8 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"A quién seguir":"Who to follow",
+"Solicitado":"Requested",
 "Todas":"All",
 "Agregar ubicación (opcional)":"Add location (optional)",
 "Agregar ubicación":"Add location",
