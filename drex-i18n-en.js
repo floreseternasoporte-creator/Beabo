@@ -13,6 +13,7 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Sin ediciones registradas.":"No edits recorded.",
 "Historial de ediciones":"Edit history",
 "Versión actual":"Current version",
 "Versión anterior":"Previous version",
