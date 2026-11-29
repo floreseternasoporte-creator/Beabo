@@ -12,6 +12,11 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Añadir publicación":"Add post",
+"Publicación del hilo":"Thread post",
+"Sigue el hilo…":"Continue the thread…",
+"Un hilo puede tener hasta 10 publicaciones.":"A thread can have up to 10 posts.",
+"Hilo":"Thread",
 "Traducir publicación":"Translate post",
 "Guardar en carpeta":"Save to folder",
 "Esta publicación no tiene texto para traducir.":"This post has no text to translate.",
