@@ -13,6 +13,7 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Un hilo puede tener hasta 25 publicaciones.":"A thread can have up to 25 posts.",
 "{a} y {n} más {v}":"{a} and {n} others {v}",
 "{a} y otra persona {v}":"{a} and one other person {v}",
 "votaron tu publicación.":"voted on your post.",
