@@ -12,6 +12,17 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Cuentas silenciadas":"Muted accounts",
+"Ver y quitar el silencio":"View and unmute accounts",
+"Silenciadas":"Muted",
+"Inicia sesión para ver cuentas silenciadas.":"Sign in to see muted accounts.",
+"No tienes cuentas silenciadas.":"You have no muted accounts.",
+"No se pudo quitar el silencio. Inténtalo de nuevo.":"Couldn't unmute. Try again.",
+"Descargar tus datos":"Download your data",
+"Tu perfil y tus publicaciones en un archivo":"Your profile and posts in one file",
+"Inicia sesión para descargar tus datos.":"Sign in to download your data.",
+"Preparando tu archivo…":"Preparing your file…",
+"No se pudo preparar el archivo. Inténtalo de nuevo.":"Couldn't prepare the file. Try again.",
 "Ver votos positivos":"See positive votes",
 "Ver citas":"See quotes",
 "Citas":"Quotes",
