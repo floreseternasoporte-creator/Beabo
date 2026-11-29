@@ -12,6 +12,7 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Drex Plus aún no está disponible en tu país.":"Drex Plus is not available in your country yet.",
 /* C269-PERFIL-TABS */
 "Respuestas":"Replies",
 "En la publicación de":"On the post by",
