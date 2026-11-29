@@ -13,6 +13,10 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Quitar seguidor":"Remove follower",
+"Seguidor quitado":"Follower removed",
+"No se pudo quitar el seguidor.":"Could not remove the follower.",
+"¿Quitar a esta persona de tus seguidores?":"Remove this person from your followers?",
 "Te sigue":"Follows you",
 "Seguido por":"Followed by",
 "y {n} más":"and {n} more",
