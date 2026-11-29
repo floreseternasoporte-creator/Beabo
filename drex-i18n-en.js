@@ -12,7 +12,7 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
-"Mostrar este hilo":"Show this thread",
+"Mostrar este hilo":"Show this thread","Legal y Vega":"Legal and Vega","La empresa detrás de Drex":"The company behind Drex","Esto es Vega":"This is Vega","Trabaja en Vega":"Work at Vega",
 "A quién seguir":"Who to follow",
 "Solicitado":"Requested",
 "Todas":"All",
