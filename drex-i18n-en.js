@@ -13,6 +13,9 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Verificadas":"Verified",
+"Aún no hay actividad de cuentas verificadas":"No activity from verified accounts yet",
+"Cuando una cuenta verificada interactúe contigo, aparecerá aquí.":"When a verified account interacts with you, it will show up here.",
 "Un hilo puede tener hasta 25 publicaciones.":"A thread can have up to 25 posts.",
 "{a} y {n} más {v}":"{a} and {n} others {v}",
 "{a} y otra persona {v}":"{a} and one other person {v}",
