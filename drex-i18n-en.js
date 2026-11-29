@@ -12,6 +12,13 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Traducir publicación":"Translate post",
+"Guardar en carpeta":"Save to folder",
+"Esta publicación no tiene texto para traducir.":"This post has no text to translate.",
+"Traduciendo…":"Translating…",
+"Ya está en tu idioma.":"It's already in your language.",
+"No se pudo traducir. Inténtalo de nuevo.":"Couldn't translate. Try again.",
+"Traducido · toca Traducir publicación para ver el original":"Translated · tap Translate post to see the original",
 "Cuentas silenciadas":"Muted accounts",
 "Ver y quitar el silencio":"View and unmute accounts",
 "Silenciadas":"Muted",
