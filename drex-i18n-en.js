@@ -13,6 +13,9 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Historial de ediciones":"Edit history",
+"Versión actual":"Current version",
+"Versión anterior":"Previous version",
 "Verificadas":"Verified",
 "Aún no hay actividad de cuentas verificadas":"No activity from verified accounts yet",
 "Cuando una cuenta verificada interactúe contigo, aparecerá aquí.":"When a verified account interacts with you, it will show up here.",
