@@ -13,6 +13,8 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Agregar ubicación (opcional)":"Add location (optional)",
+"Agregar ubicación":"Add location",
 "Pégalo donde quieras":"Paste it anywhere",
 "Se unió en {date}":"Joined {date}",
 "Indicador de escritura":"Typing indicator",
