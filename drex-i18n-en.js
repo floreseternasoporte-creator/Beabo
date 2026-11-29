@@ -13,6 +13,13 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "Mostrar este hilo":"Show this thread",
+"Activar avisos de esta cuenta":"Turn on notifications for this account",
+"Desactivar avisos de esta cuenta":"Turn off notifications for this account",
+"Recibe un aviso cuando publique":"Get notified when they post",
+"Avisos desactivados":"Notifications off",
+"Te avisaremos cuando publique":"We will notify you when they post",
+"No se pudo cambiar el aviso":"Could not change the notification",
+"{name} publicó algo nuevo.":"{name} posted something new.",
 "Fotos recientes":"Recent photos",
 "Vídeos recientes":"Recent videos",
 "Sin ediciones registradas.":"No edits recorded.",
