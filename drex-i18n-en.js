@@ -12,6 +12,10 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"{a} y {n} más {v}":"{a} and {n} others {v}",
+"{a} y otra persona {v}":"{a} and one other person {v}",
+"votaron tu publicación.":"voted on your post.",
+"hicieron eco de tu publicación.":"echoed your post.",
 "Añadir publicación":"Add post",
 "Publicación del hilo":"Thread post",
 "Sigue el hilo…":"Continue the thread…",
