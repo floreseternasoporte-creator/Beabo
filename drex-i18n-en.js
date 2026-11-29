@@ -12,6 +12,7 @@
  * y las dos frases de vacío no están en APP_*_TEXT).
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
+"Mostrar este hilo":"Show this thread",
 "{a} y {n} más {v}":"{a} and {n} others {v}",
 "{a} y otra persona {v}":"{a} and one other person {v}",
 "votaron tu publicación.":"voted on your post.",
