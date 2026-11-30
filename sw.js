@@ -6,7 +6,7 @@
    dominio (404) y cache.addAll() fallaba EN BLOQUE: la instalación nunca
    completaba, skipWaiting jamás corría y la PWA instalada quedaba congelada
    en la versión vieja. */
-const DREX_SW_VERSION = 'drex-v155'; // v86: limpieza de evento estacional — SDK AWS v3 (bundle local drex-aws-v3.bundle.js) reemplaza al SDK v2 de CDN
+const DREX_SW_VERSION = 'drex-v156'; // v86: limpieza de evento estacional — SDK AWS v3 (bundle local drex-aws-v3.bundle.js) reemplaza al SDK v2 de CDN
 const DREX_STATIC_ASSETS = [
   './',
   './index.html',
@@ -82,6 +82,24 @@ function fetchWithTimeout(req, ms) {
   // Evita rejection sin manejar si la red responde DESPUÉS del timeout.
   fetchP.catch(function () {});
   return raced;
+}
+
+// Caché inmediata + actualización en segundo plano: la app abre al instante
+// con la copia guardada y la red refresca la caché para la próxima apertura.
+// La frescura la garantiza version.json (siempre red): si hay build nuevo, la
+// app se recarga sola con la copia ya actualizada.
+function staleWhileRevalidate(req, cacheKey) {
+  return caches.match(cacheKey).then(cached => {
+    const network = fetchWithTimeout(req).then(res => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(DREX_SW_VERSION).then(cache => cache.put(cacheKey, copy)).catch(() => {});
+      }
+      return res;
+    }).catch(() => null);
+    if (cached) return cached;
+    return network.then(res => res || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
+  });
 }
 
 function networkFirst(req, cacheKey) {
@@ -173,17 +191,17 @@ self.addEventListener('fetch', event => {
   // Navegación / HTML: red primero, fallback a caché. Así una versión nueva
   // de index.html siempre llega sin que la caché la bloquee.
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-    event.respondWith(networkFirst(req, req));
+    event.respondWith(staleWhileRevalidate(req, req));
     return;
   }
 
-  // JavaScript de la plataforma: red primero. El SW anterior (drex-v1) usaba
+  // JavaScript de la plataforma: caché inmediata con refresco en segundo plano. El SW anterior (drex-v1) usaba
   // cache-first para TODO y congelaba drex-cloud.js en la primera versión
   // descargada: los arreglos de la plataforma nunca llegaban a la PWA
   // instalada. El cambio de versión invalida esa caché vieja.
   try {
     if (new URL(req.url).pathname.endsWith('.js')) {
-      event.respondWith(networkFirst(req, req));
+      event.respondWith(staleWhileRevalidate(req, req));
       return;
     }
   } catch (e) { /* sigue al fallback de estáticos */ }
