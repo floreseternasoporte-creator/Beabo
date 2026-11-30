@@ -873,7 +873,7 @@ var APP_ENGLISH_TEXT = {
 "Fiesta de voz":"Voice party",
 "Unirse a la fiesta de voz":"Join the voice party",
 "Fiesta de voz terminada":"Voice party ended",
-"Fijados":"Pinned",
+"Fijados":"Pinned","Eliminar todas":"Delete all","Eliminar notificación":"Delete notification","Notificación eliminada":"Notification deleted","Notificaciones eliminadas":"Notifications deleted","¿Eliminar todas las notificaciones?":"Delete all notifications?",
 "Filipino (Tagalo)":"Filipino (Tagalog)",
 "Foto del grupo actualizada":"Group photo updated",
 "Francés":"French",
