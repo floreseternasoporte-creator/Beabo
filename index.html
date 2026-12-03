@@ -18837,8 +18837,8 @@ function resolveUid(username){
 }
 function isVerified(uid){
   try{if(typeof VERIFIED_USERS!=="undefined"&&VERIFIED_USERS&&typeof VERIFIED_USERS.has==="function"&&VERIFIED_USERS.has(uid))return Promise.resolve(true);}catch(_){}
-  var d=db();if(!d)return Promise.resolve(false);
-  return d.ref("users/"+uid).once("value").then(function(s){var u=(s&&s.val())||{};var v=u.verified;return v===true||v==="true"||v===1||v==="1"||u.isVerified===true;}).catch(function(){return false;});
+  var d=db();if(!d)return Promise.resolve(null);
+  return d.ref("users/"+uid).once("value").then(function(s){var u=(s&&s.val())||{};var v=u.verified;return v===true||v==="true"||v===1||v==="1"||u.isVerified===true;}).catch(function(){return null;});
 }
 function hydrateAccount(username,t){
   return resolveUid(username).then(function(uid){
@@ -18854,20 +18854,25 @@ function hydrateAccount(username,t){
       }).catch(function(){}));
     }
     jobs.push(isVerified(uid).then(function(ok){
-      if(!ok)return;
-      var b=document.getElementById("dma-badge-"+username);
-      if(b)b.innerHTML=badgeSvg(t.verified);
+      var b=document.getElementById("dma-badge-"+username);if(!b)return;
+      if(ok===true)b.innerHTML=badgeSvg(t.verified);
+      else if(ok===false)b.innerHTML="";
     }).catch(function(){}));
     return Promise.all(jobs).then(function(){return uid;});
   }).catch(function(){return null;});
 }
 function hydrateAccounts(t){
-  Promise.all([hydrateAccount("drex",t),hydrateAccount("xxnarayan",t)]).then(function(uids){
-    var drexUid=uids&&uids[0];
-    if(drexUid&&typeof window.drexLoadLinkedAccounts==="function"){
-      try{window.drexLoadLinkedAccounts(drexUid,"dma-linked");}catch(_){}
-    }
-  }).catch(function(){});
+  try{if(typeof refreshVerifiedUsersCache==="function")refreshVerifiedUsersCache();}catch(_){}
+  var attempt=function(n){
+    Promise.all([hydrateAccount("drex",t),hydrateAccount("xxnarayan",t)]).then(function(uids){
+      var drexUid=uids&&uids[0];
+      if(drexUid&&typeof window.drexLoadLinkedAccounts==="function"){
+        try{window.drexLoadLinkedAccounts(drexUid,"dma-linked");}catch(_){}
+      }
+      if((!uids||!uids[0]||!uids[1])&&n<5)setTimeout(function(){attempt(n+1);},1500);
+    }).catch(function(){if(n<5)setTimeout(function(){attempt(n+1);},1500);});
+  };
+  attempt(0);
 }
 function dismiss(){
   try{localStorage.setItem(KEY,"1");}catch(_){}
@@ -18887,6 +18892,9 @@ function show(){
   var pl=document.getElementById("dma-privacy-link");if(pl)pl.textContent=t.privacyLink;
   var ok=document.getElementById("dma-ok");if(ok)ok.textContent=t.ok;
   var close=document.getElementById("dma-close");if(close)close.setAttribute("aria-label",t.ok);
+  ["drex","xxnarayan"].forEach(function(u){var bd=document.getElementById("dma-badge-"+u);if(bd)bd.innerHTML=badgeSvg(t.verified);});
+  var av=document.getElementById("dma-av-drex");
+  if(av){av.onload=function(){av.hidden=false;};av.onerror=function(){av.hidden=true;};av.src="drex-logo.png";}
   root.classList.remove("dma-hidden");
   try{document.body.style.overflow="hidden";}catch(_){}
   hydrateAccounts(t);
