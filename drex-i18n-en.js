@@ -105,6 +105,17 @@ var APP_ENGLISH_TEXT = {
 "1 foto seleccionada (máximo {max})":"1 photo selected (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos selected (max {max})",
 "Video · {d} · {s} (máx. {secs} s y 20 MB)":"Video · {d} · {s} (max {secs}s, 20 MB)",
+"Copiar error":"Copy error",
+"Error copiado":"Error copied",
+"Etapa":"Stage",
+"Código":"Code",
+"leyendo la duración":"reading the duration",
+"tamaño del video":"video size",
+"leyendo el archivo":"reading the file",
+"subiendo el video":"uploading the video",
+"guardando la publicación":"saving the post",
+"leyendo tu cuenta":"reading your account",
+"procesando el video":"processing the video",
 "No se pudo guardar":"Couldn't save",
 
 

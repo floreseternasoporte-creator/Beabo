@@ -26,6 +26,17 @@ var APP_CHINESE_TEXT = {
 "1 foto seleccionada (máximo {max})":"已选择 1 张照片（最多 {max} 张）",
 "{n} fotos seleccionadas (máximo {max})":"已选择 {n} 张照片（最多 {max} 张）",
 "Video · {d} · {s} (máx. {secs} s y 20 MB)":"视频 · {d} · {s}（最长 {secs} 秒，20 MB）",
+"Copiar error":"复制错误",
+"Error copiado":"错误已复制",
+"Etapa":"阶段",
+"Código":"代码",
+"leyendo la duración":"读取时长",
+"tamaño del video":"视频大小",
+"leyendo el archivo":"读取文件",
+"subiendo el video":"上传视频",
+"guardando la publicación":"保存帖子",
+"leyendo tu cuenta":"读取你的账户",
+"procesando el video":"处理视频",
 "No se pudo guardar":"无法保存",
 
 

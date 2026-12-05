@@ -26,6 +26,17 @@ var APP_PORTUGUESE_TEXT = {
 "1 foto seleccionada (máximo {max})":"1 foto selecionada (máximo {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} fotos selecionadas (máximo {max})",
 "Video · {d} · {s} (máx. {secs} s y 20 MB)":"Vídeo · {d} · {s} (máx. {secs} s e 20 MB)",
+"Copiar error":"Copiar erro",
+"Error copiado":"Erro copiado",
+"Etapa":"Etapa",
+"Código":"Código",
+"leyendo la duración":"lendo a duração",
+"tamaño del video":"tamanho do vídeo",
+"leyendo el archivo":"lendo o arquivo",
+"subiendo el video":"enviando o vídeo",
+"guardando la publicación":"salvando a publicação",
+"leyendo tu cuenta":"lendo sua conta",
+"procesando el video":"processando o vídeo",
 "No se pudo guardar":"Não foi possível salvar",
 
 
