@@ -22,7 +22,7 @@ var APP_FRENCH_TEXT = {
 "Comprimiendo video…":"Compression de la vidéo…",
 "1 foto seleccionada (máximo {max})":"1 photo sélectionnée (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos sélectionnées (maximum {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Vidéo · {d} · {s} (max {secs} s et 12 Mo)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Vidéo · {d} · {s} (max {secs} s et 20 Mo)",
 "No se pudo guardar":"Impossible d'enregistrer",
 "Rotar":"Pivoter",
 "Animación":"Animation",

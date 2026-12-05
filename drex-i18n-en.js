@@ -104,7 +104,7 @@ var APP_ENGLISH_TEXT = {
 "Comprimiendo video…":"Compressing video…",
 "1 foto seleccionada (máximo {max})":"1 photo selected (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos selected (max {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Video · {d} · {s} (max {secs}s, 12 MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Video · {d} · {s} (max {secs}s, 20 MB)",
 "No se pudo guardar":"Couldn't save",
 
 

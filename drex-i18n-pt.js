@@ -25,7 +25,7 @@ var APP_PORTUGUESE_TEXT = {
 "Comprimiendo video…":"Compactando vídeo…",
 "1 foto seleccionada (máximo {max})":"1 foto selecionada (máximo {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} fotos selecionadas (máximo {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Vídeo · {d} · {s} (máx. {secs} s e 12 MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Vídeo · {d} · {s} (máx. {secs} s e 20 MB)",
 "No se pudo guardar":"Não foi possível salvar",
 
 

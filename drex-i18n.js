@@ -29,7 +29,7 @@ var APP_ENGLISH_TEXT = {
 "Comprimiendo video…":"Compressing video…",
 "1 foto seleccionada (máximo {max})":"1 photo selected (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos selected (max {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Video · {d} · {s} (max {secs}s, 12 MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Video · {d} · {s} (max {secs}s, 20 MB)",
 "No se pudo guardar":"Couldn't save",
 
 
@@ -4506,7 +4506,7 @@ var APP_CHINESE_TEXT = {
 "Comprimiendo video…":"正在压缩视频…",
 "1 foto seleccionada (máximo {max})":"已选择 1 张照片（最多 {max} 张）",
 "{n} fotos seleccionadas (máximo {max})":"已选择 {n} 张照片（最多 {max} 张）",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"视频 · {d} · {s}（最长 {secs} 秒，12 MB）",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"视频 · {d} · {s}（最长 {secs} 秒，20 MB）",
 "No se pudo guardar":"无法保存",
 
 
@@ -8984,7 +8984,7 @@ var APP_PORTUGUESE_TEXT = {
 "Comprimiendo video…":"Compactando vídeo…",
 "1 foto seleccionada (máximo {max})":"1 foto selecionada (máximo {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} fotos selecionadas (máximo {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Vídeo · {d} · {s} (máx. {secs} s e 12 MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Vídeo · {d} · {s} (máx. {secs} s e 20 MB)",
 "No se pudo guardar":"Não foi possível salvar",
 
 
@@ -14359,7 +14359,7 @@ var APP_JAPANESE_TEXT = {
 "Comprimiendo video…":"動画を圧縮中…",
 "1 foto seleccionada (máximo {max})":"写真1枚を選択中（最大 {max}）",
 "{n} fotos seleccionadas (máximo {max})":"{n}枚の写真を選択中（最大{max}枚）",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"動画 · {d} · {s}（最大 {secs} 秒・12 MB）",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"動画 · {d} · {s}（最大 {secs} 秒・20 MB）",
 "No se pudo guardar":"保存できませんでした",
 "Rotar":"回転",
 "Animación":"アニメーション",
@@ -19195,7 +19195,7 @@ var APP_FRENCH_TEXT = {
 "Comprimiendo video…":"Compression de la vidéo…",
 "1 foto seleccionada (máximo {max})":"1 photo sélectionnée (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos sélectionnées (maximum {max})",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"Vidéo · {d} · {s} (max {secs} s et 12 Mo)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"Vidéo · {d} · {s} (max {secs} s et 20 Mo)",
 "No se pudo guardar":"Impossible d'enregistrer",
 "Rotar":"Pivoter",
 "Animación":"Animation",
@@ -24028,7 +24028,7 @@ var APP_KOREAN_TEXT = {
 "Comprimiendo video…":"동영상을 압축하는 중…",
 "1 foto seleccionada (máximo {max})":"사진 1장 선택됨 (최대 {max}장)",
 "{n} fotos seleccionadas (máximo {max})":"사진 {n}장 선택됨 (최대 {max}장)",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"동영상 · {d} · {s} (최대 {secs}초, 12MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"동영상 · {d} · {s} (최대 {secs}초, 20MB)",
 "No se pudo guardar":"저장하지 못했어요",
 "Rotar":"회전",
 "Animación":"애니메이션",

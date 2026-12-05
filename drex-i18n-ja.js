@@ -22,7 +22,7 @@ var APP_JAPANESE_TEXT = {
 "Comprimiendo video…":"動画を圧縮中…",
 "1 foto seleccionada (máximo {max})":"写真1枚を選択中（最大 {max}）",
 "{n} fotos seleccionadas (máximo {max})":"{n}枚の写真を選択中（最大{max}枚）",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"動画 · {d} · {s}（最大 {secs} 秒・12 MB）",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"動画 · {d} · {s}（最大 {secs} 秒・20 MB）",
 "No se pudo guardar":"保存できませんでした",
 "Rotar":"回転",
 "Animación":"アニメーション",

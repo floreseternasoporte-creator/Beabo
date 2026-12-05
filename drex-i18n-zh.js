@@ -25,7 +25,7 @@ var APP_CHINESE_TEXT = {
 "Comprimiendo video…":"正在压缩视频…",
 "1 foto seleccionada (máximo {max})":"已选择 1 张照片（最多 {max} 张）",
 "{n} fotos seleccionadas (máximo {max})":"已选择 {n} 张照片（最多 {max} 张）",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"视频 · {d} · {s}（最长 {secs} 秒，12 MB）",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"视频 · {d} · {s}（最长 {secs} 秒，20 MB）",
 "No se pudo guardar":"无法保存",
 
 

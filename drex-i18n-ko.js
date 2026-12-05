@@ -21,7 +21,7 @@ var APP_KOREAN_TEXT = {
 "Comprimiendo video…":"동영상을 압축하는 중…",
 "1 foto seleccionada (máximo {max})":"사진 1장 선택됨 (최대 {max}장)",
 "{n} fotos seleccionadas (máximo {max})":"사진 {n}장 선택됨 (최대 {max}장)",
-"Video · {d} · {s} (máx. {secs} s y 12 MB)":"동영상 · {d} · {s} (최대 {secs}초, 12MB)",
+"Video · {d} · {s} (máx. {secs} s y 20 MB)":"동영상 · {d} · {s} (최대 {secs}초, 20MB)",
 "No se pudo guardar":"저장하지 못했어요",
 "Rotar":"회전",
 "Animación":"애니메이션",
