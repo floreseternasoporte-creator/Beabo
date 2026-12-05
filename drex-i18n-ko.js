@@ -22,6 +22,7 @@ var APP_KOREAN_TEXT = {
 "1 foto seleccionada (máximo {max})":"사진 1장 선택됨 (최대 {max}장)",
 "{n} fotos seleccionadas (máximo {max})":"사진 {n}장 선택됨 (최대 {max}장)",
 "Video · {d} · {s} (máx. {secs} s y 300 MB)":"동영상 · {d} · {s} (최대 {secs}초, 300MB)",
+"No se pudieron guardar los medios":"미디어를 저장할 수 없습니다",
 "La programación aún no admite notas de voz. Publica normal o quita el audio.":"예약 게시물은 아직 음성 메모를 지원하지 않습니다. 일반 게시하거나 오디오를 제거하세요.",
 "Subiendo medios…":"미디어 업로드 중…",
 "No se pudieron subir los medios. Inténtalo de nuevo.":"미디어를 업로드할 수 없습니다. 다시 시도하세요.",

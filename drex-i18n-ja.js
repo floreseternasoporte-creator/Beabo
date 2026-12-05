@@ -23,6 +23,7 @@ var APP_JAPANESE_TEXT = {
 "1 foto seleccionada (máximo {max})":"写真1枚を選択中（最大 {max}）",
 "{n} fotos seleccionadas (máximo {max})":"{n}枚の写真を選択中（最大{max}枚）",
 "Video · {d} · {s} (máx. {secs} s y 300 MB)":"動画 · {d} · {s}（最大 {secs} 秒・300 MB）",
+"No se pudieron guardar los medios":"メディアを保存できませんでした",
 "La programación aún no admite notas de voz. Publica normal o quita el audio.":"予約投稿はまだボイスメモに対応していません。通常どおり投稿するか、音声を削除してください。",
 "Subiendo medios…":"メディアをアップロード中…",
 "No se pudieron subir los medios. Inténtalo de nuevo.":"メディアをアップロードできませんでした。もう一度お試しください。",

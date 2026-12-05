@@ -105,6 +105,7 @@ var APP_ENGLISH_TEXT = {
 "1 foto seleccionada (máximo {max})":"1 photo selected (max {max})",
 "{n} fotos seleccionadas (máximo {max})":"{n} photos selected (max {max})",
 "Video · {d} · {s} (máx. {secs} s y 300 MB)":"Video · {d} · {s} (max {secs}s, 300 MB)",
+"No se pudieron guardar los medios":"Couldn't save the media",
 "La programación aún no admite notas de voz. Publica normal o quita el audio.":"Scheduled posts don't support voice notes yet. Publish normally or remove the audio.",
 "Subiendo medios…":"Uploading media…",
 "No se pudieron subir los medios. Inténtalo de nuevo.":"Couldn't upload the media. Try again.",

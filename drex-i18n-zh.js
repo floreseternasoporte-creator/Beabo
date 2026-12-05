@@ -26,6 +26,7 @@ var APP_CHINESE_TEXT = {
 "1 foto seleccionada (máximo {max})":"已选择 1 张照片（最多 {max} 张）",
 "{n} fotos seleccionadas (máximo {max})":"已选择 {n} 张照片（最多 {max} 张）",
 "Video · {d} · {s} (máx. {secs} s y 300 MB)":"视频 · {d} · {s}（最长 {secs} 秒，300 MB）",
+"No se pudieron guardar los medios":"无法保存媒体",
 "La programación aún no admite notas de voz. Publica normal o quita el audio.":"定时发布暂不支持语音。请正常发布或移除音频。",
 "Subiendo medios…":"正在上传媒体…",
 "No se pudieron subir los medios. Inténtalo de nuevo.":"无法上传媒体。请重试。",
