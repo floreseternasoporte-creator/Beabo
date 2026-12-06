@@ -1,0 +1,411 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Drex private video dubbing API and asynchronous transcription workflow (manual deployment only).
+
+Parameters:
+  DrexTableName:
+    Type: String
+    Default: drex-kv
+    Description: Existing Drex DynamoDB facade table.
+  CognitoUserPoolId:
+    Type: String
+    Default: us-east-1_kDSYEBsnY
+    Description: Cognito User Pool identifier used by the application.
+  CorsOrigins:
+    Type: CommaDelimitedList
+    Default: https://getdrex.com,https://www.getdrex.com,https://drex.glamworksapps.workers.dev,https://floreseternasoporte-creator.github.io
+    Description: Exact browser origins allowed by the Function URL.
+  CodeS3Bucket:
+    Type: String
+    Description: Existing deployment bucket holding the ZIP built by build-zip.sh.
+  CodeS3Key:
+    Type: String
+    Default: drex-dubbing/lambda-drex-dubbing.zip
+    Description: Key of the uploaded ZIP package.
+
+Resources:
+  DubbingBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Suspended
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireTemporarySourceAndTranscripts
+            Status: Enabled
+            Prefix: source/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: ExpireTemporaryTranscripts
+            Status: Enabled
+            Prefix: transcripts/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - Key: application
+          Value: drex-dubbing
+        - Key: data-classification
+          Value: private-media
+
+  DubbingBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DubbingBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt DubbingBucket.Arn
+              - !Sub '${DubbingBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+          - Sid: AllowTranscribeReadTemporarySource
+            Effect: Allow
+            Principal:
+              Service: transcribe.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${DubbingBucket.Arn}/source/*'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: AllowTranscribeWriteTemporaryTranscript
+            Effect: Allow
+            Principal:
+              Service: transcribe.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub '${DubbingBucket.Arn}/transcripts/*'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  DubbingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-drex-dubbing'
+      RetentionInDays: 30
+
+  DubbingLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DubbingRuntimeLeastPrivilege
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteLambdaLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub '${DubbingLogGroup.Arn}:log-stream:*'
+              - Sid: ReadPostAndChunkStateAndWriteDubbingStatus
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:PutItem
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${DrexTableName}'
+                Condition:
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys:
+                      - communityNotes
+                      - noteVideos
+                      - followers
+                      - notifications
+              - Sid: UsePrivateDubbingObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:AbortMultipartUpload
+                Resource:
+                  - !Sub '${DubbingBucket.Arn}/source/*'
+                  - !Sub '${DubbingBucket.Arn}/transcripts/*'
+                  - !Sub '${DubbingBucket.Arn}/tracks/*'
+              - Sid: StartAndCheckOwnedTranscribeJobs
+                Effect: Allow
+                Action:
+                  - transcribe:StartTranscriptionJob
+                  - transcribe:GetTranscriptionJob
+                Resource: !Sub 'arn:${AWS::Partition}:transcribe:${AWS::Region}:${AWS::AccountId}:transcription-job/drex-dub-*'
+              - Sid: TranslateText
+                Effect: Allow
+                Action: translate:TranslateText
+                Resource: '*'
+              - Sid: SynthesizeStandardVoices
+                Effect: Allow
+                Action: polly:SynthesizeSpeech
+                # Standard voices do not support resource-level authorization for this action.
+                Resource: '*'
+              - Sid: StartOnlyThisWorkflow
+                Effect: Allow
+                Action: states:StartExecution
+                Resource: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}-drex-dubbing'
+
+  DubbingFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: DubbingLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-drex-dubbing'
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt DubbingLambdaRole.Arn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      MemorySize: 1024
+      Timeout: 900
+      Environment:
+        Variables:
+          DREX_TABLE: !Ref DrexTableName
+          DREX_BUCKET: !Ref DubbingBucket
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          STATE_MACHINE_ARN: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}-drex-dubbing'
+          CORS_ORIGINS: !Join [',', !Ref CorsOrigins]
+          PRESIGNED_TTL: '900'
+          MAX_SOURCE_BYTES: '268435456'
+          MAX_TRANSCRIPT_CHARS: '60000'
+      Tags:
+        - Key: application
+          Value: drex-dubbing
+
+  DubbingFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt DubbingFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowCredentials: false
+        AllowHeaders:
+          - authorization
+          - content-type
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowOrigins: !Ref CorsOrigins
+        MaxAge: 600
+
+  DubbingFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref DubbingFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  DubbingFunctionUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref DubbingFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  DubbingStateMachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeDubbingWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt DubbingFunction.Arn
+
+  DubbingStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub '${AWS::StackName}-drex-dubbing'
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt DubbingStateMachineRole.Arn
+      DefinitionString: !Sub |
+        {
+          "Comment": "Drex dubbing: prepare source, poll Transcribe, generate private WAV, publish metadata.",
+          "StartAt": "Prepare",
+          "States": {
+            "Prepare": {
+              "Type": "Task",
+              "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${DubbingFunction.Arn}",
+                "Payload": {"operation": "prepare", "job.$": "$"}
+              },
+              "ResultSelector": {"result.$": "$.Payload"},
+              "ResultPath": "$.prepared",
+              "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure"}],
+              "Next": "WaitForTranscribe"
+            },
+            "WaitForTranscribe": {"Type": "Wait", "Seconds": 30, "Next": "CheckTranscribe"},
+            "CheckTranscribe": {
+              "Type": "Task",
+              "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${DubbingFunction.Arn}",
+                "Payload": {
+                  "operation": "check",
+                  "job.$": "$",
+                  "transcribeJobName.$": "$.prepared.result.transcribeJobName"
+                }
+              },
+              "ResultSelector": {"result.$": "$.Payload"},
+              "ResultPath": "$.check",
+              "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure"}],
+              "Next": "TranscribeReady?"
+            },
+            "TranscribeReady?": {
+              "Type": "Choice",
+              "Choices": [
+                {"Variable": "$.check.result.status", "StringEquals": "COMPLETED", "Next": "GenerateTracks"},
+                {"Variable": "$.check.result.status", "StringEquals": "FAILED", "Next": "TranscribeFailure"}
+              ],
+              "Default": "WaitForTranscribe"
+            },
+            "TranscribeFailure": {
+              "Type": "Pass",
+              "Parameters": {"Error": "TranscribeFailed", "Cause.$": "$.check.result.failure.code"},
+              "ResultPath": "$.failure",
+              "Next": "RecordFailure"
+            },
+            "GenerateTracks": {
+              "Type": "Map",
+              "ItemsPath": "$.languages",
+              "MaxConcurrency": 2,
+              "ItemSelector": {
+                "job.$": "$",
+                "language.$": "$$.Map.Item.Value",
+                "transcribeJobName.$": "$.prepared.result.transcribeJobName",
+                "transcriptUri.$": "$.check.result.transcriptUri",
+                "languageCode.$": "$.check.result.languageCode"
+              },
+              "ItemProcessor": {
+                "ProcessorConfig": {"Mode": "INLINE"},
+                "StartAt": "Generate",
+                "States": {
+                  "Generate": {
+                    "Type": "Task",
+                    "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+                    "Parameters": {
+                      "FunctionName": "${DubbingFunction.Arn}",
+                      "Payload": {
+                        "operation": "generate",
+                        "job.$": "$.job",
+                        "language.$": "$.language",
+                        "transcribeJobName.$": "$.transcribeJobName",
+                        "transcriptUri.$": "$.transcriptUri",
+                        "languageCode.$": "$.languageCode"
+                      }
+                    },
+                    "ResultSelector": {"result.$": "$.Payload"},
+                    "ResultPath": "$.generated",
+                    "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordTrackFailure"}],
+                    "Next": "Publish"
+                  },
+                  "Publish": {
+                    "Type": "Task",
+                    "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+                    "Parameters": {
+                      "FunctionName": "${DubbingFunction.Arn}",
+                      "Payload": {
+                        "operation": "publish",
+                        "job.$": "$.job",
+                        "language.$": "$.language",
+                        "generated.$": "$.generated.result"
+                      }
+                    },
+                    "ResultPath": "$.published",
+                    "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordTrackFailure"}],
+                    "End": true
+                  },
+                  "RecordTrackFailure": {
+                    "Type": "Task",
+                    "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+                    "Parameters": {
+                      "FunctionName": "${DubbingFunction.Arn}",
+                      "Payload": {
+                        "operation": "fail",
+                        "job.$": "$.job",
+                        "language.$": "$.language",
+                        "failure.$": "$.failure"
+                      }
+                    },
+                    "ResultPath": "$.failureResult",
+                    "End": true
+                  }
+                }
+              },
+              "ResultPath": "$.publishedTracks",
+              "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.failure", "Next": "RecordFailure"}],
+              "Next": "CompleteBatch"
+            },
+            "CompleteBatch": {
+              "Type": "Task",
+              "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${DubbingFunction.Arn}",
+                "Payload": {"operation": "complete", "job.$": "$"}
+              },
+              "ResultPath": "$.completed",
+              "End": true
+            },
+            "RecordFailure": {
+              "Type": "Task",
+              "Resource": "arn:${AWS::Partition}:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${DubbingFunction.Arn}",
+                "Payload": {"operation": "fail", "job.$": "$", "failure.$": "$.failure"}
+              },
+              "ResultPath": "$.failureResult",
+              "End": true
+            }
+          }
+        }
+      Tags:
+        - Key: application
+          Value: drex-dubbing
+
+Outputs:
+  DubbingEndpoint:
+    Description: Function URL (POST action=request or action=track-url; Bearer Cognito access token required).
+    Value: !GetAtt DubbingFunctionUrl.FunctionUrl
+  DubbingBucketName:
+    Description: Private bucket for temporary source/transcripts and generated tracks.
+    Value: !Ref DubbingBucket
+  DubbingStateMachineArn:
+    Description: Standard Step Functions workflow ARN.
+    Value: !Ref DubbingStateMachine
+  DubbingFunctionName:
+    Value: !Ref DubbingFunction

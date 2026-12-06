@@ -3647,6 +3647,25 @@ function withCredRetry(opFn) {
             });
           } catch (e) { fin(null); }
         });
+      },
+      // JWT del access token de Cognito para APIs autenticadas con scopes.
+      getAccessToken: function () {
+        return new Promise(function (resolve) {
+          var done = false;
+          function fin(v) { if (!done) { done = true; resolve(v); } }
+          setTimeout(function () { fin(null); }, 8000);
+          try {
+            var C = cognitoLib();
+            if (!C) return fin(null);
+            var cu = getUserPool().getCurrentUser();
+            if (!cu) return fin(null);
+            cu.getSession(function (err, session) {
+              if (err || !session || !session.isValid()) return fin(null);
+              try { fin(session.getAccessToken().getJwtToken()); }
+              catch (e) { fin(null); }
+            });
+          } catch (e) { fin(null); }
+        });
       }
     };
     return authInstance;
