@@ -178,75 +178,14 @@
     return out;
   }
 
-  // Copia valores JSON antes de pasarlos a arraysBack, que normaliza el árbol
-  // reconstruido in-place. Evita modificar el objeto del documento fuente.
-  function cloneUnflattenValue(value) {
-    if (Array.isArray(value)) return value.map(cloneUnflattenValue);
-    if (!isPlainObject(value)) return value;
-    var copy = {};
-    Object.keys(value).forEach(function (key) { copy[key] = cloneUnflattenValue(value[key]); });
-    return copy;
-  }
-
   // Reconstruye el subárbol a partir de hojas [{ segs, value }]
   function unflatten(items, baseSegs) {
-    baseSegs = baseSegs || [];
-    // DynamoDB puede contener el documento completo de doblaje y hojas legacy
-    // bajo ese mismo path. Si el documento trae status, es autoritativo para
-    // ese post; ignora sus descendientes independientemente del orden recibido.
-    // No se aplica a otros paths ni a doblajes que solo tengan hojas legacy.
-    var authoritativeDubbingPaths = [];
-    for (var a = 0; a < items.length; a++) {
-      var candidate = items[a];
-      var candidatePath = candidate && candidate.segs;
-      var candidateValue = candidate && candidate.value;
-      if (!Array.isArray(candidatePath) || !isPlainObject(candidateValue) ||
-          !Object.prototype.hasOwnProperty.call(candidateValue, 'status')) continue;
-      var inBase = candidatePath.length >= baseSegs.length;
-      for (var b = 0; inBase && b < baseSegs.length; b++) {
-        if (candidatePath[b] !== baseSegs[b]) inBase = false;
-      }
-      if (!inBase) continue;
-      for (var p = 0; p + 3 < candidatePath.length; p++) {
-        if (candidatePath[p] === 'communityNotes' && candidatePath[p + 2] === 'video' &&
-            candidatePath[p + 3] === 'dubbing' && p + 4 === candidatePath.length) {
-          authoritativeDubbingPaths.push(candidatePath);
-          break;
-        }
-      }
-    }
-    function protectedDubbingPath(path) {
-      for (var i = 0; i < authoritativeDubbingPaths.length; i++) {
-        var protectedPath = authoritativeDubbingPaths[i];
-        if (path.length !== protectedPath.length) continue;
-        var same = true;
-        for (var j = 0; j < path.length; j++) {
-          if (path[j] !== protectedPath[j]) { same = false; break; }
-        }
-        if (same) return true;
-      }
-      return false;
-    }
-    function staleDubbingDescendant(path) {
-      for (var i = 0; i < authoritativeDubbingPaths.length; i++) {
-        var protectedPath = authoritativeDubbingPaths[i];
-        if (path.length <= protectedPath.length) continue;
-        var prefix = true;
-        for (var j = 0; j < protectedPath.length; j++) {
-          if (path[j] !== protectedPath[j]) { prefix = false; break; }
-        }
-        if (prefix) return true;
-      }
-      return false;
-    }
     var result;
     var hasChildren = false;
     for (var i = 0; i < items.length; i++) {
-      if (staleDubbingDescendant(items[i].segs)) continue;
       var rel = items[i].segs.slice(baseSegs.length);
       if (rel.length === 0) {
-        result = protectedDubbingPath(items[i].segs) ? cloneUnflattenValue(items[i].value) : items[i].value;
-        // hoja exacta en la ruta base
+        result = items[i].value; // hoja exacta en la ruta base
       } else {
         hasChildren = true;
         if (result === undefined || result === null || typeof result !== 'object') result = {};
@@ -257,9 +196,7 @@
           }
           node = node[rel[d]];
         }
-        node[rel[rel.length - 1]] = protectedDubbingPath(items[i].segs)
-          ? cloneUnflattenValue(items[i].value)
-          : items[i].value;
+        node[rel[rel.length - 1]] = items[i].value;
       }
     }
     if (result === undefined) return hasChildren ? {} : null;
