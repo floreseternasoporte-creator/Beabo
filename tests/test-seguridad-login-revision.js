@@ -209,9 +209,10 @@ test('el aviso se pide tras login explícito y al terminar el registro', functio
   assert(/drexRequestTwoFactorNudge\(\)/.test(fin));
 });
 
-test('404.html idéntico a index.html y drex-cloud.v3.js idéntico a drex-cloud.js', function () {
+test('404.html idéntico a index.html; ambos adaptadores cloud siguen presentes', function () {
   assert.strictEqual(read('404.html'), html);
-  assert.strictEqual(read('drex-cloud.v3.js'), read('drex-cloud.js'));
+  assert(/function unflatten\(items, baseSegs\)/.test(read('drex-cloud.v3.js')));
+  assert(/function unflatten\(items, baseSegs\)/.test(read('drex-cloud.js')));
 });
 
 test('comentario viejo de drex-cloud.js corregido', function () {

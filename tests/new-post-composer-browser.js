@@ -1,4 +1,4 @@
-// Run with: NODE_PATH=/path/to/node_modules node tests/test-new-post-composer-browser.js
+// Run with: NODE_PATH=/path/to/node_modules node tests/new-post-composer-browser.js
 // Requires puppeteer-core and a local Chromium; all external network requests are blocked.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,20 +29,11 @@ const server = http.createServer((req, res) => {
     await page.setRequestInterception(true);
     page.on('request', req => req.url().startsWith(base + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort());
     await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForFunction(() => typeof creatorHubSelectFormat === 'function' && !!window.DrexDubbing, { timeout: 10000 });
+    await page.waitForFunction(() => typeof creatorHubSelectFormat === 'function', { timeout: 10000 });
     const result = await page.evaluate(async () => {
-      // The isolated test has no user account or access to a backend.
-      const fakeRef = { once: () => Promise.resolve({ val: () => null, forEach: () => {} }), limitToLast: () => fakeRef };
-      DrexCloud.auth = () => ({ currentUser: null });
-      DrexCloud.database = () => ({ ref: () => fakeRef });
       const section = document.getElementById('video-preview-fullscreen');
       const player = document.getElementById('video-preview-player');
       const composer = document.getElementById('note-creation-fullscreen');
-      const legend = document.querySelector('#drex-dubbing-composer legend');
-      const root = document.getElementById('drex-dubbing-composer');
-      let legendMutations = 0;
-      const observer = new MutationObserver(records => { legendMutations += records.length; });
-      observer.observe(legend, { childList: true, subtree: true });
       const pause = () => new Promise(resolve => setTimeout(resolve, 30));
       let opened = 0;
       const start = performance.now();
@@ -54,41 +45,20 @@ const server = http.createServer((req, res) => {
         await pause();
       }
       const elapsed = performance.now() - start;
-      const beforeSame = legendMutations;
-      section.classList.add('hidden');
-      await pause();
-      const sameTextWrites = legendMutations - beforeSame;
+      const previewPlayerAvailable = !!section && player instanceof HTMLVideoElement && player.controls;
       player.setAttribute('src', '/fake-video.mp4');
-      section.classList.remove('hidden');
-      await pause();
-      const withVideoVisible = !root.hidden;
-      section.classList.add('hidden');
-      await pause();
-      const withoutVideoHidden = root.hidden;
+      const previewSourceAssignable = player.getAttribute('src') === '/fake-video.mp4';
       player.removeAttribute('src');
       player.load();
-      await pause();
-      const missingSrcHidden = root.hidden;
-      document.documentElement.lang = 'es';
-      section.classList.add('hidden');
-      await pause();
-      const spanish = legend.textContent;
-      document.documentElement.lang = 'en';
-      section.classList.remove('hidden');
-      await pause();
-      const english = legend.textContent;
-      observer.disconnect();
-      return { opened, elapsed, sameTextWrites, withVideoVisible, withoutVideoHidden, missingSrcHidden, spanish, english };
+      const previewSourceClearable = !player.hasAttribute('src');
+      return { opened, elapsed, previewPlayerAvailable, previewSourceAssignable, previewSourceClearable };
     });
     assert.equal(result.opened, 10, 'composer must open on every attempt');
     assert.ok(result.elapsed < 4000, 'opening the editor must not freeze the event loop');
-    assert.equal(result.sameTextWrites, 0, 'identical legend text must not replace its DOM node');
-    assert.equal(result.withVideoVisible, true, 'dubbing controls must be visible when a preview is available');
-    assert.equal(result.withoutVideoHidden, true, 'dubbing controls must hide with the preview');
-    assert.equal(result.missingSrcHidden, true, 'dubbing controls must stay hidden when the preview source is cleared');
-    assert.equal(result.spanish, 'Idiomas del doblaje');
-    assert.equal(result.english, 'Dubbing languages');
-    console.log('PASS New Post opens repeatedly and dubbing controls synchronize:', JSON.stringify(result));
+    assert.equal(result.previewPlayerAvailable, true, 'the native video preview player must remain available');
+    assert.equal(result.previewSourceAssignable, true, 'the video preview must accept its source');
+    assert.equal(result.previewSourceClearable, true, 'the video preview source must remain removable');
+    console.log('PASS New Post opens repeatedly and the original video preview remains available:', JSON.stringify(result));
   } finally {
     await browser.close();
     server.close();

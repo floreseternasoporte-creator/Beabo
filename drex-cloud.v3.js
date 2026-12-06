@@ -180,12 +180,14 @@
 
   // Reconstruye el subárbol a partir de hojas [{ segs, value }]
   function unflatten(items, baseSegs) {
+    baseSegs = baseSegs || [];
     var result;
     var hasChildren = false;
     for (var i = 0; i < items.length; i++) {
       var rel = items[i].segs.slice(baseSegs.length);
       if (rel.length === 0) {
-        result = items[i].value; // hoja exacta en la ruta base
+        result = items[i].value;
+        // hoja exacta en la ruta base
       } else {
         hasChildren = true;
         if (result === undefined || result === null || typeof result !== 'object') result = {};
