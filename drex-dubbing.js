@@ -181,7 +181,9 @@
       });
       video.insertAdjacentElement("afterend", root);
     }
-    root.querySelector("legend").textContent = t("Idiomas del doblaje", "Dubbing languages");
+    var legend = root.querySelector("legend");
+    var legendText = t("Idiomas del doblaje", "Dubbing languages");
+    if (legend && legend.textContent !== legendText) legend.textContent = legendText;
     root.querySelectorAll('input[type="checkbox"]').forEach(function (input) { input.checked = selectedLanguages.indexOf(input.value) >= 0; });
     var hasVideo = !section.classList.contains("hidden") && !!(video.currentSrc || video.getAttribute("src"));
     root.hidden = !hasVideo;
@@ -379,7 +381,7 @@
     ensureComposerControls();
     var section = document.getElementById("video-preview-fullscreen");
     if (section && typeof MutationObserver === "function") {
-      new MutationObserver(ensureComposerControls).observe(section, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+      new MutationObserver(ensureComposerControls).observe(section, { attributes: true, attributeFilter: ["class"] });
     }
     var player = document.getElementById("video-preview-player");
     if (player && typeof MutationObserver === "function") new MutationObserver(ensureComposerControls).observe(player, { attributes: true, attributeFilter: ["src"] });
