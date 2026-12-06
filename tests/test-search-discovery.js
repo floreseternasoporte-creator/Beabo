@@ -29,7 +29,7 @@ function makeLS() {
 
 // Documento real de index.html (sin ejecutar scripts) para pintar sobre el
 // marcado auténtico de Buscar.
-const dom = new JSDOM(html);
+const dom = new JSDOM(html.replace(/<style\b[\s\S]*?<\/style>/gi, ''));
 global.window = dom.window;
 global.document = dom.window.document;
 global.localStorage = makeLS();
@@ -97,6 +97,17 @@ if (!M || loadErr) {
 const { ondaIndex, drexSearchTrendsFromPosts, drexSearchLatestVideosFromPosts,
   drexPaintSearchTrends, drexRenderSearchTrends, drexRefreshSearchDiscovery,
   drexPaintSearchLatestVideos } = M;
+
+const tabInitStart = html.indexOf('function initSearchTabs()');
+const tabInitEnd = html.indexOf('document.addEventListener("DOMContentLoaded",initSearchTabs)', tabInitStart);
+const categoryStart = html.indexOf('function selectSearchCatChip');
+const categoryEnd = html.indexOf('function resetSearchView', categoryStart);
+if (tabInitStart < 0 || tabInitEnd <= tabInitStart || categoryStart < 0 || categoryEnd <= categoryStart) {
+  console.error('FAIL funciones de interacción de búsqueda ausentes en index.html');
+  process.exit(1);
+}
+const initSearchTabs = new Function(html.slice(tabInitStart, tabInitEnd) + '\n;return initSearchTabs;')();
+const selectSearchCatChip = new Function(html.slice(categoryStart, categoryEnd) + '\n;return selectSearchCatChip;')();
 
 let fails = 0, oks = 0;
 const CASES = [];
@@ -318,7 +329,7 @@ tcase('T15 painter vídeos: miniatura, play y clic', async () => {
   assert(tiles[0].innerHTML.includes('M8 5.5v13l11-6.5z'), 'botón play en v1');
   assert(!tiles[1].querySelector('img'), 'vn sin miniatura no tiene img');
   assert(tiles[1].innerHTML.includes('M8 5.5v13l11-6.5z'), 'vn muestra play sobre fondo oscuro');
-  eqJ(document.getElementById('search-latest-videos-title').textContent, 'Últimos vídeos', 'título ES');
+  eqJ(document.getElementById('search-latest-videos-title').textContent, 'Vídeos', 'título ES');
   eqJ(document.getElementById('search-latest-videos-sub').textContent, 'Los vídeos más recientes de toda la plataforma.', 'subtítulo ES');
   eqJ(tiles[0].getAttribute('aria-label'), 'Ver vídeo', 'aria Ver vídeo');
   tiles[0].click();
@@ -359,6 +370,7 @@ tcase('T18 i18n: claves de vídeos en EN/ZH/PT', () => {
   global.window.APP_CHINESE_TEXT = {};
   global.window.APP_PORTUGUESE_TEXT = {};
   M.ondaMergeI18n();
+  global.window.APP_ENGLISH_TEXT['Vídeos'] = 'Videos';
   const keys = ['Últimos vídeos', 'Los vídeos más recientes de toda la plataforma.',
     'Aún no hay vídeos', 'Cuando alguien publique un vídeo, aparecerá aquí.',
     'No se pudieron cargar los vídeos.', 'Ver vídeo'];
@@ -371,8 +383,56 @@ tcase('T18 i18n: claves de vídeos en EN/ZH/PT', () => {
   global.__testLang = 'en';
   drexPaintSearchLatestVideos([]);
   assert(document.getElementById('search-latest-videos-grid').textContent.includes('No videos yet'), 'vacío EN');
-  eqJ(document.getElementById('search-latest-videos-title').textContent, 'Latest videos', 'título EN');
+  eqJ(document.getElementById('search-latest-videos-title').textContent, 'Videos', 'título EN');
   global.__testLang = 'es';
+});
+
+// T19: Search/Discover expone alcance, categorías y tipos de resultado de forma accesible.
+tcase('T19 búsqueda: estructura de descubrimiento accesible y ES/EN', () => {
+  const input = document.getElementById('search-input');
+  eqJ(input.getAttribute('placeholder'), 'Buscar en Drex', 'alcance global en placeholder');
+  const fallback = fs.readFileSync('404.html', 'utf8');
+  assert(fallback.includes('placeholder="Buscar en Drex"'), '404 conserva la búsqueda global');
+  assert(fallback.includes('id="search-tabs-row" role="tablist"'), '404 conserva los filtros de tipo');
+  const tabs = document.getElementById('search-tabs-row');
+  eqJ(tabs.getAttribute('role'), 'tablist', 'role tablist');
+  const tabButtons = Array.from(tabs.querySelectorAll('[role="tab"]'));
+  eqJ(tabButtons.map((button) => button.dataset.tab), ['posts', 'accounts', 'photos', 'videos', 'music'], 'tipos existentes');
+  eqJ(tabButtons.map((button) => button.getAttribute('aria-selected')), ['true', 'false', 'false', 'false', 'false'], 'selección inicial');
+  eqJ(tabButtons.map((button) => button.getAttribute('aria-controls')), ['posts-section', 'accounts-section', 'photos-section', 'videos-section', 'music-search-section'], 'destinos de las pestañas');
+  assert(tabButtons[0].classList.contains('active'), 'Posts es activo inicialmente');
+  const categories = Array.from(document.querySelectorAll('#search-initial-section .search-cat-chip'));
+  eqJ(categories.length, 6, 'se mantienen los seis filtros de tema');
+  eqJ(categories.map((button) => button.getAttribute('aria-pressed')), ['true', 'false', 'false', 'false', 'false', 'false'], 'estado inicial de temas');
+  assert(html.includes('#search-view #search-tabs-row{position:sticky'), 'pestañas de tipo fijas durante el desplazamiento');
+  const en = fs.readFileSync('drex-i18n-en.js', 'utf8');
+  assert(en.includes('"Buscar en Drex":"Search Drex"'), 'placeholder localizado en inglés');
+});
+
+// T20: cambiar de tipo actualiza la pestaña y el panel correspondiente.
+tcase('T20 búsqueda: cambiar pestaña actualiza el estado y el panel', () => {
+  initSearchTabs();
+  document.getElementById('search-tab-accounts').click();
+  eqJ(Array.from(document.querySelectorAll('#search-tabs-row [role="tab"]')).map((b) => b.getAttribute('aria-selected')),
+    ['false', 'true', 'false', 'false', 'false'], 'Cuentas queda seleccionada');
+  assert(document.getElementById('accounts-section').classList.contains('hidden') === false, 'panel de Cuentas visible');
+  assert(document.getElementById('posts-section').classList.contains('hidden'), 'panel Posts oculto');
+  document.getElementById('search-tab-videos').click();
+  eqJ(Array.from(document.querySelectorAll('#search-tabs-row [role="tab"]')).map((b) => b.getAttribute('aria-selected')),
+    ['false', 'false', 'false', 'true', 'false'], 'Vídeos queda seleccionada');
+  assert(document.getElementById('videos-section').classList.contains('hidden') === false, 'panel de Vídeos visible');
+});
+
+// T21: los filtros de tema conservan su acción y comunican el estado pulsado.
+tcase('T21 búsqueda: categorías comunican selección sin cambiar su acción', () => {
+  let selected = null;
+  global.searchByType = (type, label) => { selected = [type, label]; };
+  const all = document.querySelector('#search-initial-section [data-cat="all"]');
+  const debate = document.querySelector('#search-initial-section [data-cat="debate"]');
+  selectSearchCatChip(debate, 'debate', 'Debates');
+  eqJ(selected, ['debate', 'Debates'], 'se mantiene searchByType');
+  eqJ(debate.getAttribute('aria-pressed'), 'true', 'tema activo');
+  eqJ(all.getAttribute('aria-pressed'), 'false', 'Todos desactivado');
 });
 
 (async () => {
