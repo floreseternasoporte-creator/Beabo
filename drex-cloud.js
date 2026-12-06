@@ -933,15 +933,26 @@ function withCredRetry(opFn) {
     return withCredRetry(function () {
       var dc = getDocClient();
       var TABLE = AWS_CONFIG.tableName;
-      var attempt = 0;
       function sendBatch(batch) {
-        var params = { RequestItems: {} };
-        params.RequestItems[TABLE] = batch;
-        return dbTimeout(dc.batchWrite(params).promise(), 'db-write-timeout').then(function (res) {
-          var unp = (res.UnprocessedItems && res.UnprocessedItems[TABLE]) || [];
-          if (unp.length && attempt < 3) { attempt++; return sendBatch(unp); }
-          if (unp.length) throw new Error('DynamoDB: quedaron escrituras sin procesar');
-        });
+        var pending = batch;
+        var retry = 0;
+        function sendPending() {
+          var params = { RequestItems: {} };
+          params.RequestItems[TABLE] = pending;
+          return dbTimeout(dc.batchWrite(params).promise(), 'db-write-timeout').then(function (res) {
+            pending = (res.UnprocessedItems && res.UnprocessedItems[TABLE]) || [];
+            if (!pending.length) return;
+            if (retry >= 6) {
+              var err = new Error('DynamoDB: quedaron escrituras sin procesar (' + pending.length + ')');
+              err.code = 'BatchWriteUnprocessedItems';
+              err.unprocessedCount = pending.length;
+              throw err;
+            }
+            var delay = relBackoffMs(retry++);
+            return relSleep(delay).then(sendPending);
+          });
+        }
+        return sendPending();
       }
       var chain = Promise.resolve();
       for (var i = 0; i < requests.length; i += 25) {
@@ -3091,7 +3102,30 @@ function withCredRetry(opFn) {
       var reqs = leaves.map(function (l) {
         return putLeaf(l.segs[0], l.segs.slice(1).join('/'), l.value);
       });
-      return batchWriteAll(reqs);
+      var writePromise = batchWriteAll(reqs);
+      if (options && options.rollbackOnFailure) {
+        writePromise = writePromise.catch(function (writeError) {
+          // Los objetos grandes se escriben en varios lotes; borra las claves
+          // exactas solicitadas, sin depender de una lectura eventual para
+          // descubrir cuáles alcanzaron a persistirse antes del fallo.
+          var rollbackReqs = reqs.map(function (req) {
+            var item = req.PutRequest && req.PutRequest.Item;
+            return item ? deleteKey(item.pk, item.sk) : null;
+          }).filter(Boolean);
+          return batchWriteAll(rollbackReqs).then(function () {
+            throw writeError;
+          }, function (rollbackError) {
+            var originalMessage = writeError && writeError.message ? writeError.message : String(writeError);
+            var cleanupMessage = rollbackError && rollbackError.message ? rollbackError.message : String(rollbackError);
+            var combined = new Error(originalMessage + ' (falló también la limpieza de escrituras parciales: ' + cleanupMessage + ')');
+            combined.code = (writeError && writeError.code) || 'BatchWriteRollbackFailed';
+            combined.cause = writeError;
+            combined.cleanupError = rollbackError;
+            throw combined;
+          });
+        });
+      }
+      return writePromise;
     }).then(function () { notifyLocal(segs); return null; });
   };
 
@@ -6328,6 +6362,7 @@ function withCredRetry(opFn) {
         },
         // [DISPOSITIVOS] fin
         setDocClient: function (dc) { _docClient = dc; },
+        batchWriteAll: batchWriteAll,
         // [SEGURIDAD-DYNAMODB] solo pruebas: guard de escrituras server-only
         isServerOnlyKey: isServerOnlyKey,
         findServerOnlyWrite: findServerOnlyWrite,
