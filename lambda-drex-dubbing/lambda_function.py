@@ -37,7 +37,7 @@ ORIGINS = {
     value.strip()
     for value in os.environ.get(
         "CORS_ORIGINS",
-        "https://getdrex.com,https://www.getdrex.com,https://drex.glamworksapps.workers.dev,https://floreseternasoporte-creator.github.io",
+        "https://getdrex.com,https://www.getdrex.com,https://floreseternasoporte-creator.github.io",
     ).split(",")
     if value.strip()
 }
@@ -372,8 +372,8 @@ def _change_job_language(job: dict, status: str, updates: Optional[dict] = None,
             return doc
     raise ApiError(409, "job_conflict")
 
-def _source_bytes(encoded: Any) -> bytes:
-    """Acepta base64 JSON serializado o chunks {data|base64|chunk} de la fachada."""
+def _source_value(encoded: Any) -> Any:
+    """Desenvuelve el valor JSON/base64 que guarda la fachada."""
     value = encoded
     if isinstance(value, dict):
         for name in ("base64", "data", "chunk", "body", "value"):
@@ -384,16 +384,26 @@ def _source_bytes(encoded: Any) -> bytes:
         return bytes(value)
     if not isinstance(value, str):
         raise ValueError("Chunk de vídeo no es base64")
-    if value.startswith("data:") and "," in value:
-        value = value.split(",", 1)[1]
     # Si un cliente serializó un string JSON que a su vez contiene JSON.
     if value[:1] in {'"', "{"}:
         try:
             nested = json.loads(value)
             if nested != value:
-                return _source_bytes(nested)
+                return _source_value(nested)
         except (json.JSONDecodeError, RecursionError):
             pass
+    return value
+
+
+def _source_bytes(encoded: Any) -> bytes:
+    """Acepta base64 JSON serializado o chunks {data|base64|chunk} de la fachada."""
+    value = _source_value(encoded)
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    if not isinstance(value, str):
+        raise ValueError("Chunk de vídeo no es base64")
+    if value.startswith("data:") and "," in value:
+        value = value.split(",", 1)[1]
     try:
         return base64.b64decode(value, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -419,9 +429,14 @@ def prepare(job: dict) -> dict:
     transcribe_name = "drex-dub-" + job["jobId"]
     key = _source_key(note_id, job["jobId"])
     total = 0
+    first_value = _source_value(decode_v(chunks[0]))
+    joined_data_url = isinstance(first_value, str) and first_value.startswith("data:")
+    header_buffer = ""
+    header_done = not joined_data_url
+    base64_carry = ""
     with tempfile.TemporaryFile() as video:
         expected_index = 0
-        for item in chunks:
+        for chunk_position, item in enumerate(chunks):
             path = item.get("sk", {}).get("S", "")
             match = re.fullmatch(re.escape(note_id) + r"/chunk_([0-9]{5,})", path)
             if not match:
@@ -429,11 +444,41 @@ def prepare(job: dict) -> dict:
             index = int(match.group(1))
             if index != expected_index:
                 raise ValueError("Secuencia de chunks incompleta")
-            chunk = _source_bytes(decode_v(item))
-            total += len(chunk)
-            if total > MAX_SOURCE_BYTES:
+            if joined_data_url:
+                encoded = _source_value(decode_v(item))
+                if not isinstance(encoded, str):
+                    raise ValueError("Chunk de vídeo no es base64")
+                if not header_done:
+                    header_buffer += encoded
+                    comma = header_buffer.find(",")
+                    if comma < 0:
+                        if len(header_buffer) > 1024:
+                            raise ValueError("Encabezado de vídeo mal codificado")
+                        expected_index += 1
+                        continue
+                    header = header_buffer[:comma]
+                    if not header.startswith("data:") or ";base64" not in header:
+                        raise ValueError("Encabezado de vídeo mal codificado")
+                    encoded = header_buffer[comma + 1:]
+                    header_buffer = ""
+                    header_done = True
+                combined = base64_carry + encoded
+                is_last = chunk_position == len(chunks) - 1
+                take = len(combined) if is_last else (len(combined) // 4) * 4
+                encoded_part, base64_carry = combined[:take], combined[take:]
+                try:
+                    chunk = base64.b64decode(encoded_part, validate=True) if encoded_part else b""
+                except (binascii.Error, ValueError) as exc:
+                    raise ValueError("Chunk de vídeo mal codificado") from exc
+                if is_last and (not header_done or base64_carry):
+                    raise ValueError("Chunk de vídeo mal codificado")
+            else:
+                chunk = _source_bytes(decode_v(item))
+            if total + len(chunk) > MAX_SOURCE_BYTES:
                 raise ValueError("Video excede el límite configurado")
-            video.write(chunk)
+            total += len(chunk)
+            if chunk:
+                video.write(chunk)
             expected_index += 1
         if total <= 0:
             raise ValueError("Video vacío")

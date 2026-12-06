@@ -104,6 +104,7 @@ class FakeTranscribe:
 
 class DubbingTests(unittest.TestCase):
     def setUp(self):
+        self.original_max_source_bytes = app.MAX_SOURCE_BYTES
         self.ddb = FakeDdb()
         self.step = FakeStep()
         self.s3 = FakeS3()
@@ -122,6 +123,7 @@ class DubbingTests(unittest.TestCase):
         self._put("noteVideos", self.note_id + "/chunk_00000", base64.b64encode(b"fake-mp4").decode())
 
     def tearDown(self):
+        app.MAX_SOURCE_BYTES = self.original_max_source_bytes
         app.reset_test_clients()
 
     def _put(self, collection, path, value):
@@ -199,6 +201,61 @@ class DubbingTests(unittest.TestCase):
         self.assertEqual(self.s3.objects[source_key], b"fake-mp4")
         self.assertTrue(self.transcribe.request["IdentifyLanguage"])
         self.assertEqual(self.transcribe.request["OutputBucketName"], app.BUCKET)
+        self.assertEqual(len(self.transcribe.calls), 1)
+
+    def test_prepare_reassembles_data_url_chunks_split_at_arbitrary_offsets(self):
+        payload = bytes(range(256)) * 1200
+        data_url = "data:video/mp4;base64," + base64.b64encode(payload).decode()
+        cuts = [10, 17, 307200]
+        parts = [data_url[:cuts[0]], data_url[cuts[0]:cuts[1]], data_url[cuts[1]:cuts[2]], data_url[cuts[2]:]]
+        self.ddb.rows.pop(("noteVideos", self.note_id + "/chunk_00000"))
+        for index, part in enumerate(parts):
+            self._put("noteVideos", f"{self.note_id}/chunk_{index:05d}", part)
+
+        app.request_dubbing(self.owner, self.note_id, "es")
+        internal = json.loads(self.step.started[-1]["input"])
+        result = app.prepare(internal)
+
+        self.assertEqual(self.s3.objects[result["sourceKey"]], payload)
+        self.assertEqual(self.transcribe.request["Media"]["MediaFileUri"], f"s3://{app.BUCKET}/{result['sourceKey']}")
+        self.assertEqual(len(self.transcribe.calls), 1)
+
+    def test_prepare_reassembles_original_client_chunk_format(self):
+        payload = bytes(range(256)) * 1800
+        data_url = "data:video/mp4;base64," + base64.b64encode(payload).decode()
+        parts = [data_url[i:i + 300 * 1024] for i in range(0, len(data_url), 300 * 1024)]
+        self.assertGreater(len(parts), 1)
+        self.assertEqual((len(parts[0]) - len("data:video/mp4;base64,")) % 4, 2)
+        self.ddb.rows.pop(("noteVideos", self.note_id + "/chunk_00000"))
+        for index, part in enumerate(parts):
+            self._put("noteVideos", f"{self.note_id}/chunk_{index:05d}", part)
+
+        app.request_dubbing(self.owner, self.note_id, "es")
+        internal = json.loads(self.step.started[-1]["input"])
+        result = app.prepare(internal)
+
+        self.assertEqual(self.s3.objects[result["sourceKey"]], payload)
+        self.assertEqual(len(self.transcribe.calls), 1)
+
+    def test_prepare_enforces_decoded_source_byte_limit_at_boundary(self):
+        app.MAX_SOURCE_BYTES = 8
+        self.ddb.rows[("noteVideos", self.note_id + "/chunk_00000")]["v"]["S"] = json.dumps(
+            base64.b64encode(b"12345678").decode()
+        )
+        app.request_dubbing(self.owner, self.note_id, "es")
+        accepted_job = json.loads(self.step.started[-1]["input"])
+        accepted = app.prepare(accepted_job)
+        self.assertEqual(self.s3.objects[accepted["sourceKey"]], b"12345678")
+
+        too_large_id = "note_limit"
+        self._put("communityNotes", too_large_id, {"authorId": self.owner, "audience": {"id": "public"}})
+        self._put("noteVideos", too_large_id + "/chunk_00000", base64.b64encode(b"123456789").decode())
+        app.request_dubbing(self.owner, too_large_id, "fr")
+        rejected_job = json.loads(self.step.started[-1]["input"])
+        rejected_key = app._source_key(too_large_id, rejected_job["jobId"])
+        with self.assertRaisesRegex(ValueError, "Video excede el límite configurado"):
+            app.prepare(rejected_job)
+        self.assertNotIn(rejected_key, self.s3.objects)
         self.assertEqual(len(self.transcribe.calls), 1)
 
     def test_track_url_only_for_visible_ready_track(self):
