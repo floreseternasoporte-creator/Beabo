@@ -275,7 +275,7 @@ class DubbingTests(unittest.TestCase):
         notif_path = self.owner + "/dub_" + job["jobId"]
         self.assertEqual(app.decode_v(self.ddb.rows[("notifications", notif_path)])["status"], "failed")
 
-    def test_http_request_uses_authenticated_sub_and_returns_cors(self):
+    def test_http_request_uses_authenticated_sub_without_duplicate_cors(self):
         event = {
             "headers": {"Authorization": "Bearer access-token", "Origin": "https://getdrex.com"},
             "requestContext": {"http": {"method": "POST"}},
@@ -283,7 +283,7 @@ class DubbingTests(unittest.TestCase):
         }
         response = app.lambda_handler(event)
         self.assertEqual(response["statusCode"], 200)
-        self.assertEqual(response["headers"]["Access-Control-Allow-Origin"], "https://getdrex.com")
+        self.assertNotIn("Access-Control-Allow-Origin", response["headers"])
         state = json.loads(self.step.started[-1]["input"])
         self.assertEqual(state["ownerId"], self.owner)
         self.assertEqual(state["languages"], ["es", "pt"])

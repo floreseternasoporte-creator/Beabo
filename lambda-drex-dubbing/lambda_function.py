@@ -776,8 +776,6 @@ def _origin(event: dict) -> str:
 
 def _response(status: int, value: dict, origin: str) -> dict:
     headers = {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}
-    if origin in ORIGINS:
-        headers.update({"Access-Control-Allow-Origin": origin, "Vary": "Origin"})
     return {"statusCode": status, "headers": headers, "body": _json_bytes(value)}
 
 
