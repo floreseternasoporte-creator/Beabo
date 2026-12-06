@@ -31,5 +31,15 @@ assert.strictEqual(Buffer.from(payloadParts.join(""), "base64").compare(original
 assert(html.includes("VIDEO_POSTS_ABS_MAX_BYTES=256*1024*1024"), "El cliente debe usar el máximo de 256 MiB");
 assert(html.includes("file.size>256*1024*1024"), "La selección inicial también debe respetar 256 MiB");
 assert(html.includes("máx. 256 MiB"), "La UI debe comunicar el máximo de backend");
+assert(html.includes('set(obj,{rollbackOnFailure:true})'), "La escritura de video debe pedir rollback de claves parciales si falla");
 
-console.log("OK: chunks base64 alineados, reconstrucción íntegra y límite de 256 MiB");
+const uploadStart = html.indexOf("async function drexUploadDraftMedia(");
+const uploadEnd = html.indexOf("function processVideoFile(", uploadStart);
+assert(uploadStart >= 0 && uploadEnd > uploadStart, "No se encontró el flujo de carga multimedia del borrador");
+const uploadSource = html.slice(uploadStart, uploadEnd);
+const chunkWriteAt = uploadSource.indexOf("await writeVideoChunksToDb(noteKey,chunks)");
+const videoMetadataAt = uploadSource.indexOf("media.video={", chunkWriteAt);
+assert(chunkWriteAt >= 0 && videoMetadataAt > chunkWriteAt, "La metadata del video no debe asignarse antes de completar todos los chunks");
+assert(uploadSource.includes('catch(e=>{throw _vStage("subida",e)})'), "Los fallos de escritura deben seguir reportándose en la etapa de subida");
+
+console.log("OK: chunks base64 alineados, reconstrucción íntegra, límite 256 MiB, rollback y metadata tras la escritura");
