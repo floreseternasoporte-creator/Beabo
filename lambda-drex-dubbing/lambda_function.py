@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import logging
 import os
 import re
 import tempfile
@@ -43,6 +44,25 @@ ORIGINS = {
 }
 
 _TEST_CLIENTS: Dict[str, Any] = {}
+logger = logging.getLogger(__name__)
+
+_DIAGNOSTIC_STAGES = {
+    "parse_request", "authenticate", "dispatch", "request_dubbing", "track_url",
+}
+_DIAGNOSTIC_CATEGORIES = {
+    400: "invalid_request",
+    401: "authentication",
+    404: "resource_not_found",
+    409: "conflict",
+    502: "downstream_start",
+    500: "internal",
+}
+_DIAGNOSTIC_CODES = {
+    "invalid_action", "invalid_job", "invalid_json", "invalid_languages",
+    "invalid_note_id", "unexpected_language", "unsupported_language", "invalid_token",
+    "not_found", "track_not_ready", "video_not_found", "another_job_active",
+    "job_conflict", "stale_job", "job_start_failed", "internal_error",
+}
 
 
 def set_test_clients(**clients: Any) -> None:
@@ -157,6 +177,7 @@ def _query_video_chunks(note_id: str, limit: Optional[int] = None) -> List[dict]
         "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
         "ExpressionAttributeValues": {":pk": _av_s("noteVideos"), ":prefix": _av_s(note_id + "/chunk_")},
         "ScanIndexForward": True,
+        "ConsistentRead": True,
     }
     if limit:
         kwargs["Limit"] = limit
@@ -275,7 +296,7 @@ def _save_dubbing(note_id: str, document: dict, expected_v: Optional[str]) -> bo
     values = None if expected_v is None else {":expected": _av_s(expected_v)}
     kwargs: dict = {
         "ConditionExpression": condition,
-        "ExpressionAttributeNames": {"#pk": "pk", "#v": "v"},
+        "ExpressionAttributeNames": {"#pk": "pk"} if expected_v is None else {"#v": "v"},
     }
     if values:
         kwargs["ExpressionAttributeValues"] = values
@@ -824,6 +845,28 @@ def _response(status: int, value: dict, origin: str) -> dict:
     return {"statusCode": status, "headers": headers, "body": _json_bytes(value)}
 
 
+def _record_request_diagnostic(stage: str, status: int, code: str, context: Any) -> None:
+    """Registra solo valores controlados; nunca incluye la excepción ni datos del evento."""
+    fields = {
+        "event": "dubbing_request_failure",
+        "stage": stage if stage in _DIAGNOSTIC_STAGES else "dispatch",
+        "category": _DIAGNOSTIC_CATEGORIES.get(status, "internal"),
+        "status": status if status in _DIAGNOSTIC_CATEGORIES else 500,
+        "code": code if code in _DIAGNOSTIC_CODES else "internal_error",
+    }
+    request_id = getattr(context, "aws_request_id", None)
+    if isinstance(request_id, str) and re.fullmatch(
+        r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        request_id,
+    ):
+        fields["aws_request_id"] = request_id.lower()
+    try:
+        logger.warning("dubbing_request_diagnostic %s", _json_bytes(fields))
+    except Exception:
+        # La instrumentación no debe alterar el resultado funcional.
+        pass
+
+
 def _body(event: dict) -> dict:
     raw = event.get("body") or ""
     if event.get("isBase64Encoded"):
@@ -875,26 +918,33 @@ def lambda_handler(event: dict, context: Any = None) -> dict:
         return {"statusCode": 204, "headers": _response(204, {}, origin)["headers"], "body": ""}
     if method != "POST":
         return _response(405, {"error": "method_not_allowed"}, origin)
+    stage = "parse_request"
     try:
         body = _body(event)
+        stage = "authenticate"
         token_match = re.fullmatch(r"(?i)\s*Bearer\s+(.+?)\s*", _header(event, "authorization"))
         if not token_match:
             raise ApiError(401, "invalid_token")
         subject, _attributes = verify_access_token(token_match.group(1))
+        stage = "dispatch"
         action = body.get("action")
         if action == "request":
+            stage = "request_dubbing"
             languages = body.get("languages") if "languages" in body else body.get("language")
             result = request_dubbing(subject, _validate_note_id(body.get("noteId")), _validate_languages(languages))
             return _response(200, result, origin)
         if action == "track-url":
+            stage = "track_url"
             note_id = _validate_note_id(body.get("noteId"))
             language = _validate_language(body.get("language"))
             return _response(200, track_url(subject, note_id, language), origin)
         raise ApiError(400, "invalid_action")
     except ApiError as exc:
+        _record_request_diagnostic(stage, exc.status, exc.code, context)
         return _response(exc.status, {"error": exc.code}, origin)
     except Exception:
         # Nunca registrar tokens, sub, contenido, URL prefirmadas ni datos del post.
+        _record_request_diagnostic(stage, 500, "internal_error", context)
         return _response(500, {"error": "internal_error"}, origin)
 
 

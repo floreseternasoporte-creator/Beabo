@@ -3,6 +3,8 @@ import io
 import json
 import unittest
 import wave
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import lambda_function as app
 
@@ -19,6 +21,9 @@ class FakeDdb:
     def put_item(self, TableName, Item, **kwargs):
         key = (Item["pk"]["S"], Item["sk"]["S"])
         condition = kwargs.get("ConditionExpression")
+        names = kwargs.get("ExpressionAttributeNames", {})
+        if any(alias not in condition for alias in names):
+            raise ValidationFailure()
         if condition == "attribute_not_exists(#pk)" and key in self.rows:
             raise ConditionalFailure()
         if condition == "#v = :expected":
@@ -41,6 +46,10 @@ class FakeDdb:
 
 class ConditionalFailure(Exception):
     response = {"Error": {"Code": "ConditionalCheckFailedException"}}
+
+
+class ValidationFailure(Exception):
+    response = {"Error": {"Code": "ValidationException"}}
 
 
 class FakeIdp:
@@ -176,6 +185,13 @@ class DubbingTests(unittest.TestCase):
         self.assertEqual(state["ownerId"], self.owner)
         with self.assertRaises(app.ApiError):
             app.request_dubbing("body-supplied-uid", self.note_id, "fr")
+
+    def test_save_dubbing_uses_only_condition_aliases_for_create_and_update(self):
+        self.assertTrue(app._save_dubbing(self.note_id, {"status": "queued"}, None))
+        _document, previous_value = app._dubbing_doc(self.note_id)
+        self.assertTrue(app._save_dubbing(self.note_id, {"status": "processing"}, previous_value))
+        document, _current_value = app._dubbing_doc(self.note_id)
+        self.assertEqual(document["status"], "processing")
 
     def test_multiple_languages_share_one_idempotent_execution(self):
         first = app.request_dubbing(self.owner, self.note_id, ["es", "pt", "zh"])
@@ -344,6 +360,94 @@ class DubbingTests(unittest.TestCase):
         state = json.loads(self.step.started[-1]["input"])
         self.assertEqual(state["ownerId"], self.owner)
         self.assertEqual(state["languages"], ["es", "pt"])
+
+    def _request_event(self, body_extra=None):
+        body = {"action": "request", "noteId": self.note_id, "languages": ["es"]}
+        body.update(body_extra or {})
+        return {
+            "headers": {"Authorization": "Bearer access-token"},
+            "requestContext": {"http": {"method": "POST"}},
+            "body": json.dumps(body),
+        }
+
+    def _assert_diagnostic(self, log, stage, category, status, code, request_id=None):
+        log.assert_called_once()
+        rendered = " ".join(str(value) for value in log.call_args.args)
+        self.assertEqual(log.call_args.args[0], "dubbing_request_diagnostic %s")
+        fields = json.loads(log.call_args.args[1])
+        expected = {
+            "event": "dubbing_request_failure", "stage": stage,
+            "category": category, "status": status, "code": code,
+        }
+        if request_id:
+            expected["aws_request_id"] = request_id.lower()
+        self.assertEqual(fields, expected)
+        forbidden = (
+            "access-token", "cognito-sub", self.note_id, "private-user-content",
+            "Exception message", "Traceback", "X-Amz-Signature", "https://private.example",
+        )
+        for value in forbidden:
+            self.assertNotIn(value, rendered)
+        return fields
+
+    def test_http_request_diagnostic_401_is_allowlisted_and_private(self):
+        app.set_test_clients(**{"cognito-idp": FakeIdp(fail=True)})
+        context = SimpleNamespace(aws_request_id="12345678-1234-5678-9abc-1234567890ab")
+        with patch.object(app.logger, "warning") as log:
+            response = app.lambda_handler(self._request_event(), context)
+        self.assertEqual(response["statusCode"], 401)
+        self.assertEqual(json.loads(response["body"]), {"error": "invalid_token"})
+        self._assert_diagnostic(log, "authenticate", "authentication", 401, "invalid_token",
+                                context.aws_request_id)
+
+    def test_http_request_diagnostic_404_for_missing_video(self):
+        self.ddb.rows.pop(("noteVideos", self.note_id + "/chunk_00000"))
+        with patch.object(app.logger, "warning") as log:
+            response = app.lambda_handler(self._request_event())
+        self.assertEqual(response["statusCode"], 404)
+        self.assertEqual(json.loads(response["body"]), {"error": "video_not_found"})
+        self._assert_diagnostic(log, "request_dubbing", "resource_not_found", 404, "video_not_found")
+
+    def test_http_request_diagnostic_502_does_not_log_downstream_exception(self):
+        def fail_start(**kwargs):
+            raise RuntimeError("Exception message contains access-token and X-Amz-Signature")
+
+        self.step.start_execution = fail_start
+        with patch.object(app.logger, "warning") as log:
+            response = app.lambda_handler(self._request_event())
+        self.assertEqual(response["statusCode"], 502)
+        self.assertEqual(json.loads(response["body"]), {"error": "job_start_failed"})
+        self._assert_diagnostic(log, "request_dubbing", "downstream_start", 502, "job_start_failed")
+
+    def test_http_request_diagnostic_500_omits_user_content_message_and_traceback(self):
+        def fail_request(*args, **kwargs):
+            raise RuntimeError("Exception message private-user-content https://private.example/?X-Amz-Signature=secret")
+
+        context = SimpleNamespace(aws_request_id="abcdefab-cdef-abcd-efab-cdefabcdefab")
+        event = self._request_event({"userText": "private-user-content"})
+        with patch.object(app, "request_dubbing", side_effect=fail_request), \
+             patch.object(app.logger, "warning") as log:
+            response = app.lambda_handler(event, context)
+        self.assertEqual(response["statusCode"], 500)
+        self.assertEqual(json.loads(response["body"]), {"error": "internal_error"})
+        self._assert_diagnostic(log, "request_dubbing", "internal", 500, "internal_error",
+                                context.aws_request_id)
+
+    def test_http_request_success_has_no_failure_diagnostic(self):
+        with patch.object(app.logger, "warning") as log:
+            response = app.lambda_handler(self._request_event())
+        self.assertEqual(response["statusCode"], 200)
+        self.assertEqual(json.loads(response["body"])["status"], "queued")
+        log.assert_not_called()
+
+    def test_diagnostic_omits_non_uuid_request_id(self):
+        with patch.object(app.logger, "warning") as log:
+            app._record_request_diagnostic(
+                "request_dubbing", 500, "internal_error",
+                SimpleNamespace(aws_request_id="Bearer private-request-id"),
+            )
+        self.assertNotIn("aws_request_id", json.loads(log.call_args.args[1]))
+        self.assertNotIn("private-request-id", " ".join(map(str, log.call_args.args)))
 
 
 if __name__ == "__main__":
