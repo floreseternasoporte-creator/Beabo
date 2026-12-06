@@ -20,6 +20,17 @@ const supportCss = html.match(/<style id="drex-support-drex-ui">([\s\S]*?)<\/sty
 assert.ok(supportCss, 'Debe existir la hoja de estilos Drex de Soporte');
 assert.match(supportCss[1], /var\(--drex-brand\)/, 'La UI debe usar el color de marca de Drex');
 assert.doesNotMatch(supportCss[1], /#1d9bf0|rgba\(29,155,240/i, 'No debe conservar el azul de Twitter');
+// Los bloques introductorios conservan el borde neutro de Drex, sin barras moradas.
+for (const selector of ['.drex-support-intro', '.drex-help-landing-head']) {
+  const rule = html.match(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'));
+  assert.ok(rule, `Falta el estilo de ${selector}`);
+  assert.doesNotMatch(rule[1], /border-left\s*:/, `${selector} no debe tener un marco lateral`);
+  assert.match(rule[1], /border:1px solid var\(--theme-border\)/, `${selector} usa el borde neutro de Drex`);
+}
+const selectedSupportCat = supportCss[1].match(/\.drex-support-cat\.is-selected\{([^}]*)\}/);
+assert.ok(selectedSupportCat, 'Debe existir el estilo de categoría seleccionada');
+assert.doesNotMatch(selectedSupportCat[1], /box-shadow\s*:\s*inset/, 'La categoría seleccionada no debe tener una barra lateral');
+assert.match(selectedSupportCat[1], /border-color:var\(--theme-border\)/, 'La selección conserva el borde neutro');
 assert.match(html, /function renderHelpCenterTopics\([\s\S]*?function drexHelpContact\(/, 'El centro debe ofrecer búsqueda por temas y una ruta de contacto');
 
 // Insignia de verificación inspirada en Instagram: roseta azul y check blanco.
