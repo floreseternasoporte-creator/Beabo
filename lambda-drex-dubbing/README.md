@@ -49,6 +49,23 @@ python3 -m py_compile lambda_function.py
 
 Las pruebas no necesitan credenciales AWS ni llaman a servicios reales. Para una comprobación completa con AWS hace falta una cuenta de prueba, Cognito y `drex-kv` con los datos de vídeo reales.
 
+## Worker local offline (experimental)
+
+`local_worker.py` procesa un archivo de vídeo que ya exista en el equipo y genera WAV PCM mono de 16 kHz para `en`, `es`, `pt`, `zh` y `fr`, además de `manifest.json`. Usa los snapshots locales de Faster-Whisper small, MADLAD-400 3B y Qwen3-TTS Base 0.6B; si falta un peso, falla sin descargarlo. El runner fuerza el modo offline y no contiene llamadas AWS, HTTP ni a la cola de Drex.
+
+Ejecuta desde el entorno Python que ya tenga instalados Faster-Whisper, Transformers, PyTorch, Qwen3-TTS, NumPy, SciPy y SoundFile, junto con `ffmpeg`:
+
+```bash
+python lambda-drex-dubbing/local_worker.py video-local.mp4 \
+  --cache-dir "$HF_HUB_CACHE" \
+  --languages en es pt zh fr \
+  --output-dir /tmp/drex-local-dubbing-test
+```
+
+Las pruebas de contrato que no cargan modelos pueden ejecutarse con `python3 -m unittest discover -s lambda-drex-dubbing/tests -p 'test_local_worker.py' -v`; la prueba real requiere los modelos ya cacheados y puede tardar en CPU.
+
+**Límite conocido:** este worker es una prueba local manual, no una integración de producción. No escucha la cola de publicaciones, no escribe estados en Drex, no sube pistas ni notifica usuarios. El flujo web actual entrega videos/estados a Lambda y Step Functions, y usa S3/DynamoDB y servicios AWS; conectarlo con el worker local requeriría una cola/servicio persistente accesible y cambios de integración, que no se hacen en esta rama.
+
 ## Despliegue manual (no ejecutado)
 
 Requisitos: AWS CLI configurado, permiso para CloudFormation/IAM, un bucket de artefactos existente y la tabla `drex-kv` existente en la misma región. Revisa primero `CorsOrigins`, `DrexTableName` y `CognitoUserPoolId`. Este template crea nombres de función/state machine derivados del stack y un bucket S3 privado propio.
