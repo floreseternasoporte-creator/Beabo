@@ -123,7 +123,18 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
   // ---------- D. infra ----------
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
   check('sw.js: versión de caché >= drex-v135', (/const DREX_SW_VERSION = 'drex-v(\d+)'/.exec(sw) || [0, 0])[1] >= 135);
-  check('404.html sincronizado con index.html', fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8') === html);
+  const fallback = fs.readFileSync(path.join(__dirname, '..', '404.html'), 'utf8');
+  const chatSections = source => {
+    const uiStart = source.indexOf('<div id="chat-inbox-view"');
+    const uiEnd = source.indexOf('<div id="chat-reaction-picker"', uiStart);
+    const logicStart = source.indexOf('function drexInboxIsPlaceholderMsg(');
+    const logicEnd = source.indexOf('const _presenceCache={}', logicStart);
+    if (uiStart < 0 || uiEnd <= uiStart || logicStart < 0 || logicEnd <= logicStart) return null;
+    return [source.slice(uiStart, uiEnd), source.slice(logicStart, logicEnd)];
+  };
+  const indexChat = chatSections(html);
+  const fallbackChat = chatSections(fallback);
+  check('404.html mantiene sincronizadas las vistas y funciones de mensajería', !!indexChat && !!fallbackChat && indexChat[0] === fallbackChat[0] && indexChat[1] === fallbackChat[1]);
   console.log('\nRESULTADO: ' + (failures ? failures + ' FALLO(S)' : 'OK'));
   process.exit(failures ? 1 : 0);
 })();

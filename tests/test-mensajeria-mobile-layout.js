@@ -1,0 +1,273 @@
+'use strict';
+
+// Pruebas móviles de mensajería sin modificar el HTML de la app.
+// Uso: node tests/test-mensajeria-mobile-layout.js [raíz-del-checkout]
+// Si Chromium está instalado, también mide el DOM/CSS real a 390 px.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+const { spawn, spawnSync } = require('child_process');
+
+// Node 20 keeps WebSocket behind an experimental flag; CI uses Node 20.
+if (typeof globalThis.WebSocket === 'undefined' && /^v20\./.test(process.version) && process.env.DREX_MOBILE_TEST_WS !== '1') {
+  const rerun = spawnSync(process.execPath, ['--experimental-websocket', __filename, ...process.argv.slice(2)], {
+    stdio: 'inherit',
+    env: { ...process.env, DREX_MOBILE_TEST_WS: '1' }
+  });
+  if (rerun.error) {
+    console.error('No se pudo activar WebSocket para el test en Node 20: ' + rerun.error.message);
+    process.exit(1);
+  }
+  process.exit(rerun.status === null ? 1 : rerun.status);
+}
+
+const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const fallback = fs.readFileSync(path.join(root, '404.html'), 'utf8');
+let passed = 0;
+let failed = 0;
+let checksQueue = Promise.resolve();
+function check(name, fn) {
+  checksQueue = checksQueue.then(async () => {
+    try { await fn(); passed++; console.log('  OK  ' + name); }
+    catch (e) { failed++; console.log('  FAIL ' + name + ': ' + e.message); }
+  });
+}
+
+check('index.html y 404.html mantienen sincronizadas las vistas y funciones de mensajería', () => {
+  const chatSections = source => {
+    const uiStart = source.indexOf('<div id="chat-inbox-view"');
+    const uiEnd = source.indexOf('<div id="chat-reaction-picker"', uiStart);
+    const logicStart = source.indexOf('function drexInboxIsPlaceholderMsg(');
+    const logicEnd = source.indexOf('const _presenceCache={}', logicStart);
+    assert(uiStart >= 0 && uiEnd > uiStart, 'no se encontró la región de vistas de chat');
+    assert(logicStart >= 0 && logicEnd > logicStart, 'no se encontró la región de lógica del inbox');
+    return [source.slice(uiStart, uiEnd), source.slice(logicStart, logicEnd)];
+  };
+  assert.deepStrictEqual(chatSections(fallback), chatSections(html));
+});
+check('viewport móvil permite safe areas y resize del teclado', () => {
+  const meta = html.match(/<meta\s+name="viewport"[^>]*>/i)?.[0] || '';
+  assert(meta.includes('width=device-width'));
+  assert(meta.includes('viewport-fit=cover'));
+  assert(meta.includes('interactive-widget=resizes-content'));
+});
+check('390 px: bandeja y sala usan ancho fluido, no un ancho fijo de escritorio', () => {
+  const inbox = html.match(/<div id="chat-inbox-view"[^>]*>/)?.[0] || '';
+  const room = html.match(/<div id="chat-room-view"[^>]*>/)?.[0] || '';
+  assert(inbox.includes('fixed inset-0'));
+  assert(room.includes('fixed inset-0') && room.includes('flex flex-col'));
+  assert(html.includes('max-w-2xl mx-auto w-full h-full flex flex-col relative'));
+  assert(!/width\s*:\s*\d{3,}px/i.test(inbox + room));
+});
+check('390 px: la lista de mensajes conserva scroll vertical propio', () => {
+  const messages = html.match(/<div id="chat-room-messages"[^>]*>/)?.[0] || '';
+  assert(messages.includes('flex-1 overflow-y-auto'));
+  assert(messages.includes('overscroll-behavior:contain'));
+  assert(messages.includes('touch-action:pan-y'));
+  assert(messages.includes('-webkit-overflow-scrolling:touch'));
+});
+check('compositor conserva el margen inferior de safe-area y controles accesibles', () => {
+  const toolbar = html.match(/<div id="chat-main-toolbar"[^>]*>/)?.[0] || '';
+  assert(toolbar.includes('padding-bottom:max(0.75rem,env(safe-area-inset-bottom))'));
+  assert(html.includes('id="chat-room-input"'));
+  assert(html.includes('id="chat-send-btn"'));
+  assert(html.includes('aria-label="Escribe un mensaje"'));
+});
+
+const marker = '(function(){var vv=window.visualViewport;';
+const start = html.indexOf(marker);
+const close = start >= 0 ? html.indexOf('})();', start) : -1;
+check('helper visualViewport sigue presente y escuchando resize/scroll', () => {
+  assert(start >= 0 && close > start, 'no se encontró el helper visualViewport');
+  const block = html.slice(start, close + 4);
+  assert(block.includes('vv.addEventListener("resize",scheduleApply)'));
+  assert(block.includes('vv.addEventListener("scroll",scheduleApply)'));
+  assert(block.includes('window._resetChatViewport=resetChatViewport'));
+  assert(block.includes('window._applyChatViewport=scheduleApply'));
+});
+check('teclado simulado: aplica offsetTop/altura, agrupa eventos y limpia el RAF previo', () => {
+  assert(start >= 0 && close > start, 'no se encontró el helper visualViewport');
+  const block = html.slice(start, close + 4);
+  const listeners = {};
+  const frames = new Map();
+  let nextFrame = 0;
+  const viewport = {
+    height: 844,
+    offsetTop: 0,
+    addEventListener(type, callback) { (listeners[type] ||= []).push(callback); },
+    fire(type) { for (const callback of listeners[type] || []) callback(); }
+  };
+  const room = {
+    style: {},
+    classList: { hidden: true, contains(name) { return name === 'hidden' && this.hidden; } }
+  };
+  const window = { visualViewport: viewport };
+  const context = {
+    window,
+    document: { getElementById(id) { return id === 'chat-room-view' ? room : null; } },
+    requestAnimationFrame(callback) { const id = ++nextFrame; frames.set(id, callback); return id; },
+    cancelAnimationFrame(id) { frames.delete(id); }
+  };
+  function flushFrames() {
+    const current = [...frames.values()];
+    frames.clear();
+    current.forEach(callback => callback());
+  }
+  vm.runInNewContext(block, context);
+  window._applyChatViewport();
+  flushFrames();
+  assert.strictEqual(room.style.height, undefined, 'la vista oculta no debe moverse');
+  room.classList.hidden = false;
+  window._applyChatViewport();
+  flushFrames();
+  assert.strictEqual(room.style.height, '844px');
+  viewport.height = 430;
+  viewport.offsetTop = 24;
+  viewport.fire('resize');
+  viewport.fire('scroll');
+  assert.strictEqual(frames.size, 1, 'resize + scroll deben agruparse en un RAF');
+  flushFrames();
+  assert.strictEqual(room.style.top, '24px');
+  assert.strictEqual(room.style.bottom, 'auto');
+  assert.strictEqual(room.style.height, '430px');
+  window._resetChatViewport();
+  assert.strictEqual(room.style.top, '');
+  assert.strictEqual(room.style.bottom, '');
+  assert.strictEqual(room.style.height, '');
+});
+check('abrir y cerrar la conversación aplican y resetean el viewport dinámico', () => {
+  const openAt = html.indexOf('function openChatRoomFromInbox(');
+  const closeAt = html.indexOf('function closeChatRoomView(){');
+  assert(openAt >= 0 && closeAt >= 0);
+  const openEnd = html.indexOf('function ', openAt + 30);
+  const closeEnd = html.indexOf('function ', closeAt + 30);
+  assert(html.slice(openAt, openEnd).includes('window._applyChatViewport()'));
+  assert(html.slice(closeAt, closeEnd).includes('window._resetChatViewport()'));
+});
+
+check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll visibles', async () => {
+  const candidates = [process.env.CHROMIUM_BIN, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
+  const chromium = candidates.find(file => fs.existsSync(file));
+  if (!chromium) {
+    console.log('       SKIP de render real: Chromium no está instalado; siguen activos los checks estáticos/VM.');
+    return;
+  }
+  assert(start >= 0 && close > start, 'no se encontró el helper visualViewport');
+  const headEnd = html.toLowerCase().indexOf('</head>');
+  assert(headEnd > 0, 'no se encontró </head>');
+  const head = html.slice(0, headEnd);
+  const styles = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
+  const inboxStart = html.indexOf('<div id="chat-inbox-view"');
+  const inboxEnd = html.indexOf('\n<div id="chat-requests-view"', inboxStart);
+  const roomStart = html.indexOf('<div id="chat-room-view"');
+  const roomEnd = html.indexOf('\n<div id="chat-reaction-picker"', roomStart);
+  assert(inboxStart >= 0 && inboxEnd > inboxStart && roomStart >= 0 && roomEnd > roomStart, 'no se encontró markup del inbox/sala');
+  const productionHelper = html.slice(start, close + 4);
+  const harness = `
+(async function(){
+  const checks=[];
+  const check=(ok,name,details)=>checks.push({ok:!!ok,name,details:details||''});
+  const listeners={};
+  const vv={height:844,offsetTop:0,addEventListener(type,fn){(listeners[type]||(listeners[type]=[])).push(fn);},fire(type){(listeners[type]||[]).forEach(fn=>fn());}};
+  Object.defineProperty(window,'visualViewport',{configurable:true,value:vv});
+  ${productionHelper}
+  const inbox=document.getElementById('chat-inbox-view');
+  const room=document.getElementById('chat-room-view');
+  const messages=document.getElementById('chat-room-messages');
+  const toolbar=document.getElementById('chat-main-toolbar');
+  const input=document.getElementById('chat-room-input');
+  inbox.classList.remove('hidden');
+  const inboxRect=inbox.getBoundingClientRect();
+  check(inboxRect.width===390 && document.documentElement.scrollWidth<=390,'390px inbox sin desbordamiento',JSON.stringify({width:inboxRect.width,doc:document.documentElement.scrollWidth}));
+  room.classList.remove('hidden');
+  window._applyChatViewport();
+  await new Promise(requestAnimationFrame);
+  check(room.getBoundingClientRect().height===844,'390x844 sala completa',String(room.getBoundingClientRect().height));
+  vv.height=430;vv.offsetTop=24;vv.fire('resize');vv.fire('scroll');
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const roomRect=room.getBoundingClientRect(),toolRect=toolbar.getBoundingClientRect(),inputRect=input.getBoundingClientRect();
+  const safePadding=parseFloat(getComputedStyle(toolbar).paddingBottom)||0;
+  check(roomRect.height===430 && roomRect.top===24,'teclado: viewport reducido y offset aplicados',JSON.stringify({top:roomRect.top,height:roomRect.height}));
+  check(toolRect.bottom<=roomRect.bottom+0.5 && inputRect.bottom<=toolRect.bottom+0.5,'teclado: compositor e input siguen dentro de la sala',JSON.stringify({room:roomRect.bottom,toolbar:toolRect.bottom,input:inputRect.bottom}));
+  check(safePadding>=10.5,'safe area: el compositor mantiene padding inferior',String(safePadding));
+  for(let i=0;i<24;i++){const row=document.createElement('div');row.style.height='42px';row.textContent='Mensaje '+i;messages.appendChild(row);}
+  check(messages.scrollHeight>messages.clientHeight && getComputedStyle(messages).overflowY==='auto','historial largo: scroll interno');
+  check(document.documentElement.scrollWidth<=390,'390px sala sin overflow horizontal',String(document.documentElement.scrollWidth));
+  window._resetChatViewport();
+  check(room.style.height==='' && room.style.top==='' && room.style.bottom==='','al cerrar se limpian los estilos del viewport');
+  document.body.setAttribute('data-mobile-test',checks.every(c=>c.ok)?'PASS':'FAIL');
+  document.body.setAttribute('data-mobile-checks',JSON.stringify(checks));
+})().catch(e=>{document.body.setAttribute('data-mobile-test','ERROR');document.body.setAttribute('data-mobile-checks',String(e.stack||e));});`;
+  const fixture = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><style>' + styles + '</style></head><body>' + html.slice(inboxStart, inboxEnd) + html.slice(roomStart, roomEnd) + '<script>' + harness + '</script></body></html>';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drex-mobile-layout-'));
+  const file = path.join(dir, 'fixture.html');
+  fs.writeFileSync(file, fixture);
+  const child = spawn(chromium, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+  let socket;
+  try {
+    const portFilePath = path.join(dir, 'DevToolsActivePort');
+    const deadline = Date.now() + 10000;
+    let portFile = '';
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) throw new Error('Chromium terminó antes de abrirse: ' + stderr.slice(-1000));
+      try { portFile = fs.readFileSync(portFilePath, 'utf8'); if (portFile.trim()) break; } catch (_) {}
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert(portFile.trim(), 'Chromium no abrió su puerto de control: ' + stderr.slice(-1000));
+    const port = Number(portFile.split(/\r?\n/)[0]);
+    const version = await fetch('http://127.0.0.1:' + port + '/json/version').then(response => response.json());
+    socket = new WebSocket(version.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true });
+      socket.addEventListener('error', reject, { once: true });
+    });
+    let nextId = 0;
+    const pending = new Map();
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (!message.id || !pending.has(message.id)) return;
+      const callbacks = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) callbacks.reject(new Error(message.error.message));
+      else callbacks.resolve(message.result || {});
+    });
+    const command = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+    const targets = await command('Target.getTargets');
+    const page = targets.targetInfos.find(target => target.type === 'page');
+    assert(page, 'Chromium no abrió una pestaña para el test');
+    const attached = await command('Target.attachToTarget', { targetId: page.targetId, flatten: true });
+    const sessionId = attached.sessionId;
+    await command('Page.enable', {}, sessionId);
+    await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844 }, sessionId);
+    await command('Page.navigate', { url: 'file://' + file }, sessionId);
+    let result;
+    const renderDeadline = Date.now() + 10000;
+    while (Date.now() < renderDeadline) {
+      const evaluated = await command('Runtime.evaluate', { expression: "({test:document.body&&document.body.getAttribute('data-mobile-test'),checks:document.body&&document.body.getAttribute('data-mobile-checks')})", returnByValue: true }, sessionId);
+      result = evaluated.result && evaluated.result.value;
+      if (result && result.test) break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert(result && result.test === 'PASS', 'Chromium a 390 px: ' + (result && result.checks || stderr.slice(-1000) || 'no devolvió el resultado del test'));
+  } finally {
+    if (socket) socket.close();
+    child.kill('SIGTERM');
+    await Promise.race([new Promise(resolve => child.once('close', resolve)), new Promise(resolve => setTimeout(resolve, 1000))]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+checksQueue.then(() => {
+  console.log('\n' + passed + ' pasadas, ' + failed + ' fallidas');
+  process.exit(failed ? 1 : 0);
+});
