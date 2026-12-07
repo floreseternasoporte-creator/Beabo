@@ -65,8 +65,11 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
     vm.runInContext('drexInboxTypingSync(many)', Object.assign(ctx, { many }));
     check('bandeja: máximo 20 listeners (eficiencia)', refs.length === 20);
     vm.runInContext('drexInboxTypingStop()', ctx);
-    check('bandeja: sync/stop/re-render conectados (sala abierta => stop; volver => sync; render => sync)',
-      html.includes('try{drexInboxTypingSync(items)}catch(_){}const container=document.getElementById("chat-conversations-list")') && html.includes('markChatConversationRead(currentChatRoomId);try{drexInboxTypingStop()}catch(_){}') && html.includes('markChatConversationRead(groupId);try{drexInboxTypingStop()}catch(_){}') && html.includes('try{drexInboxTypingSync(allChatConversations)}catch(_){}'));
+    check('bandeja: las suscripciones siguen el filtro visible y se liberan al abrir una sala',
+      extractFn(html, 'renderChatConversations').includes('drexInboxTypingSync(displayItems)') &&
+      extractFn(html, 'openChatRoomFromInbox').includes('drexInboxTypingStop()') &&
+      extractFn(html, 'openGroupChatRoom').includes('drexInboxTypingStop()') &&
+      extractFn(html, 'closeChatRoomView').includes('loadChatConversations()'));
     // fila renderizada con el estado activo
     const rowCtx = { appT: s => s, escapeHtml: esc, drexInboxIsTyping: id => id === 'c9', drexInboxTypingHtml: () => '<span class="italic">escribiendo...</span>' };
     vm.createContext(rowCtx); vm.runInContext(extractFn(html, 'drexInboxRowHtml'), rowCtx);

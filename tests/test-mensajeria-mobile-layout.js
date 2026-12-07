@@ -5,6 +5,7 @@
 // Si Chromium está instalado, también mide el DOM/CSS real a 390 px.
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
@@ -148,6 +149,73 @@ check('abrir y cerrar la conversación aplican y resetean el viewport dinámico'
   assert(html.slice(closeAt, closeEnd).includes('window._resetChatViewport()'));
 });
 
+check('buscar usuarios descarta respuestas anteriores y conserva la consulta más reciente', async () => {
+  const start = html.indexOf('let chatNewSearchSequence=0;');
+  const end = html.indexOf('function openChatFromUserSelection(', start);
+  const results = { innerHTML: '' };
+  const pending = {};
+  let runSearch;
+  const context = {
+    document: { getElementById: () => results },
+    appT: value => value,
+    escapeHtml: value => value,
+    clearTimeout: () => {},
+    setTimeout: callback => { runSearch = callback; },
+    searchUserDirectoryByPrefix: query => new Promise(resolve => { pending[query] = resolve; }),
+  };
+  vm.runInNewContext('let chatSearchDebounceTimer;\n' + html.slice(start, end), context);
+  context.searchUsersForNewChat('a');
+  const first = runSearch();
+  context.searchUsersForNewChat('ana');
+  const second = runSearch();
+  pending.ana([]);
+  await second;
+  assert(results.innerHTML.includes('No encontramos usuarios.'));
+  pending.a([{ uid: 'old-result' }]);
+  await first;
+  assert(results.innerHTML.includes('No encontramos usuarios.'));
+});
+
+check('marcar todo espera confirmación y conserva las solicitudes', async () => {
+  const start = html.indexOf('async function _markAllChatsRead(');
+  const end = html.indexOf('function loadChatInboxHeader(', start);
+  let finishWrite;
+  let renders = 0;
+  const writes = [];
+  const context = {
+    DrexCloud: {
+      auth: () => ({ currentUser: { uid: 'me' } }),
+      database: () => ({
+        ref: path => ({
+          once: async () => ({ val: () => ({ normal: { req: 0 }, request: { req: 1 } }) }),
+          transactionBlind: () => {
+            writes.push(path);
+            return new Promise(resolve => { finishWrite = resolve; });
+          },
+        }),
+      }),
+    },
+    drexAntesalaCoreIsRequestMeta: meta => meta.req === 1,
+    localStorage: { setItem() {} },
+    getChatLastReadKey: () => '',
+    chatUnreadAggActive: true,
+    chatUnreadAggCache: {},
+    allChatConversations: [],
+    updateChatUnreadBadge() {},
+    renderChatConversations: () => { renders++; },
+  };
+  vm.runInNewContext(html.slice(start, end), context);
+  const marking = context._markAllChatsRead();
+  await new Promise(setImmediate);
+  assert.deepStrictEqual(writes, ['chatUnread/me/normal']);
+  assert.strictEqual(renders, 0);
+  finishWrite();
+  await marking;
+  assert.strictEqual(context.chatUnreadAggCache.normal.c, 0);
+  assert.strictEqual(context.chatUnreadAggCache.request, undefined);
+  assert.strictEqual(renders, 1);
+});
+
 check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll visibles', async () => {
   const candidates = [process.env.CHROMIUM_BIN, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
   const chromium = candidates.find(file => fs.existsSync(file));
@@ -181,6 +249,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   const input=document.getElementById('chat-room-input');
   inbox.classList.remove('hidden');
   const inboxRect=inbox.getBoundingClientRect();
+  check(document.querySelector('[data-chat-filter]').getBoundingClientRect().height>=44,'filtros accesibles al tacto');
   check(inboxRect.width===390 && document.documentElement.scrollWidth<=390,'390px inbox sin desbordamiento',JSON.stringify({width:inboxRect.width,doc:document.documentElement.scrollWidth}));
   room.classList.remove('hidden');
   window._applyChatViewport();
@@ -191,6 +260,10 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   await new Promise(requestAnimationFrame);
   const roomRect=room.getBoundingClientRect(),toolRect=toolbar.getBoundingClientRect(),inputRect=input.getBoundingClientRect();
   const safePadding=parseFloat(getComputedStyle(toolbar).paddingBottom)||0;
+  for (const id of ['chat-photo-btn','chat-voice-btn','chat-plus-btn']) {
+    const rect=document.getElementById(id).getBoundingClientRect();
+    check(rect.width>=44 && rect.height>=44, id+' tiene objetivo táctil de 44 px');
+  }
   check(roomRect.height===430 && roomRect.top===24,'teclado: viewport reducido y offset aplicados',JSON.stringify({top:roomRect.top,height:roomRect.height}));
   check(toolRect.bottom<=roomRect.bottom+0.5 && inputRect.bottom<=toolRect.bottom+0.5,'teclado: compositor e input siguen dentro de la sala',JSON.stringify({room:roomRect.bottom,toolbar:toolRect.bottom,input:inputRect.bottom}));
   check(safePadding>=10.5,'safe area: el compositor mantiene padding inferior',String(safePadding));
@@ -204,8 +277,12 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
 })().catch(e=>{document.body.setAttribute('data-mobile-test','ERROR');document.body.setAttribute('data-mobile-checks',String(e.stack||e));});`;
   const fixture = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><style>' + styles + '</style></head><body>' + html.slice(inboxStart, inboxEnd) + html.slice(roomStart, roomEnd) + '<script>' + harness + '</script></body></html>';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drex-mobile-layout-'));
-  const file = path.join(dir, 'fixture.html');
-  fs.writeFileSync(file, fixture);
+  // Serve the fixture over localhost so Chromium policies can block file://.
+  const fixtureServer = http.createServer((_, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(fixture);
+  });
+  await new Promise(resolve => fixtureServer.listen(0, '127.0.0.1', resolve));
   const child = spawn(chromium, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk.toString(); });
@@ -249,7 +326,8 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
     const sessionId = attached.sessionId;
     await command('Page.enable', {}, sessionId);
     await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844 }, sessionId);
-    await command('Page.navigate', { url: 'file://' + file }, sessionId);
+    const navigation = await command('Page.navigate', { url: 'http://127.0.0.1:' + fixtureServer.address().port }, sessionId);
+    assert(!navigation.errorText, navigation.errorText);
     let result;
     const renderDeadline = Date.now() + 10000;
     while (Date.now() < renderDeadline) {
@@ -261,6 +339,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
     assert(result && result.test === 'PASS', 'Chromium a 390 px: ' + (result && result.checks || stderr.slice(-1000) || 'no devolvió el resultado del test'));
   } finally {
     if (socket) socket.close();
+    fixtureServer.close();
     child.kill('SIGTERM');
     await Promise.race([new Promise(resolve => child.once('close', resolve)), new Promise(resolve => setTimeout(resolve, 1000))]);
     fs.rmSync(dir, { recursive: true, force: true });

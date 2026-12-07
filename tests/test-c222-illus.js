@@ -68,7 +68,7 @@ ok(near('drex-illus-oops.png', 'No se pudo cargar tu Pulso'), 'oops: ilustracion
 
 // 6. Atributos de accesibilidad/rendimiento
 const imgs = html.match(/<img[^>]*drex-illus[^>]*>/g) || [];
-ok(imgs.length >= 7, 'al menos 7 <img> drex-illus (6 vivas, chat x2) (' + imgs.length + ')');
+ok(imgs.length >= PNGS.length, 'cada ilustración viva tiene un <img> (' + imgs.length + ')');
 ok(imgs.every(t => t.includes('loading="lazy"')), 'todas con loading="lazy"');
 ok(imgs.every(t => t.includes('alt=""')), 'todas con alt vacio (decorativas)');
 
