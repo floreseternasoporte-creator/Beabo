@@ -322,6 +322,10 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   const roomStart = html.indexOf('<div id="chat-room-view"');
   const roomEnd = html.indexOf('\n<div id="chat-reaction-picker"', roomStart);
   assert(inboxStart >= 0 && inboxEnd > inboxStart && roomStart >= 0 && roomEnd > roomStart, 'no se encontró markup del inbox/sala');
+  const spriteStart = html.indexOf('<svg id="chat-icon-definitions"');
+  assert(spriteStart >= 0, 'no se encontró el conjunto de iconos de mensajería');
+  const spriteEnd = html.indexOf('</svg>', spriteStart) + '</svg>'.length;
+  const iconDefinitions = html.slice(spriteStart, spriteEnd);
   const productionHelper = html.slice(start, close + 4);
   const roomInteractions = html.slice(html.indexOf('function chatAtLatestMessage('), html.indexOf('function subscribeChatMessages('));
   const harness = `
@@ -346,6 +350,11 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   await profile.decode();
   const avatarRect=profile.getBoundingClientRect();
   check(avatarRect.width===44 && avatarRect.height===44 && getComputedStyle(profile).objectFit==='cover','foto vertical recortada en círculo de 44 px',JSON.stringify({width:avatarRect.width,height:avatarRect.height}));
+  const paintsIcon=(selector)=>{
+    const icon=document.querySelector(selector+' svg use');
+    return !!icon && !!document.querySelector(icon.getAttribute('href')) && icon.getBBox().width>0;
+  };
+  check(paintsIcon('.chat-compose-button'),'la burbuja de redactar usa un símbolo dibujado');
   const inboxRect=inbox.getBoundingClientRect();
   check(document.querySelector('[data-chat-filter]').getBoundingClientRect().height>=44,'filtros accesibles al tacto');
   check(inboxRect.width===390 && document.documentElement.scrollWidth<=390,'390px inbox sin desbordamiento',JSON.stringify({width:inboxRect.width,doc:document.documentElement.scrollWidth}));
@@ -361,6 +370,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   for (const id of ['chat-photo-btn','chat-voice-btn','chat-plus-btn']) {
     const rect=document.getElementById(id).getBoundingClientRect();
     check(rect.width>=44 && rect.height>=44, id+' tiene objetivo táctil de 44 px');
+    check(paintsIcon('#'+id), id+' muestra su icono');
   }
   check(roomRect.height===430 && roomRect.top===24,'teclado: viewport reducido y offset aplicados',JSON.stringify({top:roomRect.top,height:roomRect.height}));
   check(toolRect.bottom<=roomRect.bottom+0.5 && inputRect.bottom<=toolRect.bottom+0.5,'teclado: compositor e input siguen dentro de la sala',JSON.stringify({room:roomRect.bottom,toolbar:toolRect.bottom,input:inputRect.bottom}));
@@ -399,7 +409,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   document.body.setAttribute('data-mobile-test',checks.every(c=>c.ok)?'PASS':'FAIL');
   document.body.setAttribute('data-mobile-checks',JSON.stringify(checks));
 })().catch(e=>{document.body.setAttribute('data-mobile-test','ERROR');document.body.setAttribute('data-mobile-checks',String(e.stack||e));});`;
-  const fixture = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><style>' + styles + '</style></head><body>' + html.slice(inboxStart, inboxEnd) + html.slice(roomStart, roomEnd) + '<script>' + harness + '</script></body></html>';
+  const fixture = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><style>' + styles + '</style></head><body>' + iconDefinitions + html.slice(inboxStart, inboxEnd) + html.slice(roomStart, roomEnd) + '<script>' + harness + '</script></body></html>';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drex-mobile-layout-'));
   // Serve the fixture over localhost so Chromium policies can block file://.
   const fixtureServer = http.createServer((_, response) => {
