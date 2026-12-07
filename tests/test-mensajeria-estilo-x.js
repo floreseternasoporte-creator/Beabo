@@ -42,6 +42,7 @@ const ctx = {
   filterChatInboxConversations: items => items, drexPresenceOnline: () => Promise.resolve(false),
   getChatLastReadKey: (u, id) => 'lr_' + u + '_' + id, chatUnreadAggActive: false, chatUnreadAggCache: {},
   DrexCloud: { auth: () => ({ currentUser: { uid: 'me' } }) },
+  window: {},
 };
 vm.createContext(ctx);
 vm.runInContext(code, ctx);
@@ -49,7 +50,9 @@ const render = items => { els['chat-conversations-list'].innerHTML = ''; ctx.ren
 
 const dm = { id: 'c1', isGroup: false, otherUid: 'u2', otherName: 'ana_l', otherDisplayName: 'Ana', otherHandle: 'ana_l', otherImage: 'a.png', updatedAt: 1, pinnedAt: 5, lastMessage: 'hola <b>', lastMessageSenderId: 'me' };
 let out = render([dm]);
-check('DM: nombre en negrita + @usuario + "· hora" en la misma línea', /<p class="truncate shrink-0[^"]*font-(?:extra)?bold[^"]*"[^>]*>Ana<\/p><span class="[^"]*">@ana_l<\/span><span class="[^"]*">&middot; 10:30<\/span>/.test(out));
+check('bandeja: título más ligero y columna de lectura más enfocada', html.includes('text-[24px] leading-8 font-bold text-[var(--theme-text)]">Chats</h2>') && html.includes('max-w-2xl mx-auto min-h-full px-4 pt-4 pb-32'));
+check('DM: nombre y hora comparten la primera línea; la vista previa queda debajo', out.includes('flex items-center justify-between gap-2 min-w-0') && out.indexOf('Ana') < out.indexOf('10:30') && out.includes('Tú: hola &lt;b&gt;'));
+check('DM: @usuario no compite visualmente con el nombre en la bandeja', !out.includes('@ana_l'));
 check('DM: vista previa con prefijo "Tú:" cuando el último mensaje es mío', out.includes('Tú: hola &lt;b&gt;'));
 check('DM: la vista previa sigue escapada (XSS)', !out.includes('hola <b>'));
 check('DM fijado muestra la etiqueta "Fijado" (antes solo grupos)', out.includes('>Fijado</span>'));
@@ -82,6 +85,7 @@ out = render([grp]);
 check('grupo: onclick abre la sala del grupo y conserva menú contextual', out.includes("openGroupChatRoom('g1')") && out.includes('showConvOptions(\'group\',\'g1\''));
 out = render([{ ...dm, pinnedAt: 0, isRequest: true }]);
 check('solicitudes: ya no se mezclan en la lista; van a una entrada y vista propia (ver test-mensajeria-reddit.js)', !out.includes('drex-antesala-tag') && out.includes('openChatRequestsView()'));
+check('solicitudes/estados vacíos: lista sencilla, sin tarjeta pesada ni ilustración dominante', out.includes('border-b border-[var(--theme-border)]') && !out.includes('rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)]') && html.includes('width:64px;height:64px;') && html.includes('font-semibold text-[var(--theme-text)] text-lg'));
 const last = render([dm, { ...dm, id: 'c2', otherUid: 'u3' }]);
 check('solo la última fila omite el separador', (last.match(/ml-\[76px\] h-px/g) || []).length === 1);
 
@@ -90,8 +94,8 @@ check('datos: userConversations guarda lastSenderId (emisor y receptor)',
   html.includes('"/lastSenderId"]=senderUid;updates["userConversations/"+recipientId') && html.includes('+"/lastSenderId"]=senderUid;aggMemberUids=[senderUid,recipientId]'));
 check('datos: la bandeja lee lastSenderId y lo expone como lastMessageSenderId',
   html.includes('lastMessageSenderId:lastSender}') && html.includes('let lastSender=meta.lastSenderId||""'));
-check('chips de filtro conservan min-h-[44px] + hover al repintar',
-  html.includes('btn.className="chat-filter-chip min-h-[44px] flex items-center shrink-0') && html.includes('"hover:text-[var(--brand-indigo-text)] hover:border-[var(--drex-brand)] border-[var(--theme-border)]'));
+check('pestañas de filtro conservan min-h-[44px] + estado accesible al repintar',
+  html.includes('btn.className="chat-filter-chip min-h-[44px] flex items-center shrink-0') && html.includes('border-b-2 border-transparent') && html.includes('btn.setAttribute("aria-pressed",active?"true":"false")'));
 check('sala: la hora de los mensajes usa el idioma de la app', html.includes('const _loc=drexChatLocale();'));
 check('sala: burbujas con cola estilo X y se retira al agrupar', html.includes('bubble.dataset.tail="1"') && html.includes('_prevTail.style.borderBottomRightRadius=""'));
 check('sala: recibo con tilde "Visto · hora" / "Enviado" y colores del tema', html.includes('chat-seen-badge flex items-center gap-1 text-[11px]') && html.includes('appT("Visto")+" · "') && html.includes('appT("Enviado")') && html.includes('if(mine&&_readReceiptListener)_renderReadReceipt(_drexLastReadAt)'));
