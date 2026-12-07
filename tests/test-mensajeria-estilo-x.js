@@ -83,6 +83,7 @@ check('placeholder "Sin mensajes aún" también en cursiva', out.includes('itali
 const grp = { id: 'g1', isGroup: true, groupId: 'g1', groupName: 'Equipo', groupImage: '', updatedAt: 1, pinnedAt: 0, lastMessage: 'Ana: hola' };
 out = render([grp]);
 check('grupo: onclick abre la sala del grupo y conserva menú contextual', out.includes("openGroupChatRoom('g1')") && out.includes('showConvOptions(\'group\',\'g1\''));
+check('grupo: avatar de respaldo usa una superficie que respeta el tema', out.includes('style="background:var(--theme-surface-muted)"') && html.includes('div.style.background="var(--theme-surface-muted)"') && !html.includes('linear-gradient(135deg,#e7ecf3 0%,#b6c0d1 100%)'));
 out = render([{ ...dm, pinnedAt: 0, isRequest: true }]);
 check('solicitudes: ya no se mezclan en la lista; van a una entrada y vista propia (ver test-mensajeria-reddit.js)', !out.includes('drex-antesala-tag') && out.includes('openChatRequestsView()'));
 check('solicitudes/estados vacíos: lista sencilla, sin tarjeta pesada ni ilustración dominante', out.includes('border-b border-[var(--theme-border)]') && !out.includes('rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)]') && html.includes('width:64px;height:64px;') && html.includes('font-semibold text-[var(--theme-text)] text-lg'));
