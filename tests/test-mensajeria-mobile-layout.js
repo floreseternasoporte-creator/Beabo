@@ -216,6 +216,95 @@ check('marcar todo espera confirmación y conserva las solicitudes', async () =>
   assert.strictEqual(renders, 1);
 });
 
+check('bandeja: una sola suscripción, actualizaciones sin spinner y aislamiento por cuenta', async () => {
+  const start = html.indexOf('function stopChatInboxSubscription(');
+  const end = html.indexOf('async function getChatUserProfile(', start);
+  const status = { innerHTML: '' };
+  const list = { innerHTML: '' };
+  const active = new Map();
+  const renders = [];
+  const pendingProfiles = new Map();
+  let account = 'a';
+  let subscriptions = 0;
+  let spinners = 0;
+  const context = {
+    chatInboxSubscription: null, allChatConversations: [],
+    chatUnreadAggActive: false, chatUnreadBadgeUid: '',
+    CHAT_CONVERSATIONS_CACHE_KEY: 'inbox', CHAT_CACHE_TTL_MS: 25000, _CHAT_DEFAULT_AVATAR: '',
+    document: { getElementById: id => id === 'chat-inbox-status' ? status : list },
+    DrexCloud: {
+      auth: () => ({ currentUser: { uid: account } }),
+      database: () => ({ ref: path => ({
+        on(event, callback) {
+          assert.strictEqual(event, 'value');
+          subscriptions++;
+          active.set(path, callback);
+        },
+        off(event, callback) {
+          assert.strictEqual(event, 'value');
+          assert.strictEqual(active.get(path), callback);
+          active.delete(path);
+        },
+      }) }),
+    },
+    localStorage: {
+      getItem: () => JSON.stringify({ uid: 'other', loadedAt: Date.now(), items: [{ id: 'private' }] }),
+      setItem() {},
+    },
+    renderChatConversations: items => {
+      list.innerHTML = items.map(item => item.lastMessage).join(',');
+      renders.push(list.innerHTML);
+    },
+    getChatUserProfile: uid => uid === 'slow'
+      ? new Promise(resolve => { pendingProfiles.set(uid, resolve); })
+      : Promise.resolve({ name: uid }),
+    drexAntesalaCoreIsRequestMeta: () => false,
+    drexAntesalaRefreshRequestIds() {},
+    drexInboxTypingStop() {},
+    getSpinnerMarkup: () => { spinners++; return 'spinner'; },
+    setTimeout: () => 1, clearTimeout() {},
+    appT: text => text,
+  };
+  vm.runInNewContext(html.slice(start, end), context);
+
+  context.loadChatConversations();
+  context.loadChatConversations();
+  assert.strictEqual(spinners, 1);
+  assert.strictEqual(subscriptions, 1);
+  assert.strictEqual(list.innerHTML, '');
+  const publish = active.get('userConversations/a');
+  const snapshot = (message, otherUid = 'friend') => ({
+    val: () => ({ conversation: { lastMessage: message, updatedAt: 1, otherUid } }),
+  });
+  await publish(snapshot('Primer mensaje'));
+  assert.strictEqual(status.innerHTML, '');
+  assert.strictEqual(list.innerHTML, 'Primer mensaje');
+  await publish(snapshot('Primer mensaje'));
+  assert.deepStrictEqual(renders, ['Primer mensaje']);
+  const old = publish(snapshot('Antiguo', 'slow'));
+  assert.strictEqual(list.innerHTML, 'Primer mensaje');
+  await publish(snapshot('Mensaje nuevo'));
+  assert.strictEqual(list.innerHTML, 'Mensaje nuevo');
+  pendingProfiles.get('slow')({ name: 'slow' });
+  await old;
+  assert.strictEqual(list.innerHTML, 'Mensaje nuevo');
+  context.loadChatConversations();
+  assert.strictEqual(subscriptions, 1);
+  assert.strictEqual(spinners, 1);
+
+  account = 'b';
+  context.loadChatConversations();
+  assert(!active.has('userConversations/a'));
+  assert.strictEqual(list.innerHTML, '');
+  await publish(snapshot('Ignorar cuenta anterior'));
+  await active.get('userConversations/b')({ val: () => null });
+  context.loadChatConversations();
+  assert.strictEqual(subscriptions, 2);
+  assert.strictEqual(spinners, 2);
+  assert.strictEqual(status.innerHTML, '');
+  assert.strictEqual(list.innerHTML, '');
+});
+
 check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll visibles', async () => {
   const candidates = [process.env.CHROMIUM_BIN, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
   const chromium = candidates.find(file => fs.existsSync(file));
@@ -234,6 +323,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   const roomEnd = html.indexOf('\n<div id="chat-reaction-picker"', roomStart);
   assert(inboxStart >= 0 && inboxEnd > inboxStart && roomStart >= 0 && roomEnd > roomStart, 'no se encontró markup del inbox/sala');
   const productionHelper = html.slice(start, close + 4);
+  const roomInteractions = html.slice(html.indexOf('function chatAtLatestMessage('), html.indexOf('function subscribeChatMessages('));
   const harness = `
 (async function(){
   const checks=[];
@@ -242,12 +332,20 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   const vv={height:844,offsetTop:0,addEventListener(type,fn){(listeners[type]||(listeners[type]=[])).push(fn);},fire(type){(listeners[type]||[]).forEach(fn=>fn());}};
   Object.defineProperty(window,'visualViewport',{configurable:true,value:vv});
   ${productionHelper}
+  ${roomInteractions}
+  window.jumpToLatestChatMessage=jumpToLatestChatMessage;
+  window.updateChatJumpButton=updateChatJumpButton;
   const inbox=document.getElementById('chat-inbox-view');
   const room=document.getElementById('chat-room-view');
   const messages=document.getElementById('chat-room-messages');
   const toolbar=document.getElementById('chat-main-toolbar');
   const input=document.getElementById('chat-room-input');
   inbox.classList.remove('hidden');
+  const profile=document.getElementById('chat-inbox-profile-avatar');
+  profile.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="120"><rect width="60" height="120" fill="blue"/></svg>');
+  await profile.decode();
+  const avatarRect=profile.getBoundingClientRect();
+  check(avatarRect.width===44 && avatarRect.height===44 && getComputedStyle(profile).objectFit==='cover','foto vertical recortada en círculo de 44 px',JSON.stringify({width:avatarRect.width,height:avatarRect.height}));
   const inboxRect=inbox.getBoundingClientRect();
   check(document.querySelector('[data-chat-filter]').getBoundingClientRect().height>=44,'filtros accesibles al tacto');
   check(inboxRect.width===390 && document.documentElement.scrollWidth<=390,'390px inbox sin desbordamiento',JSON.stringify({width:inboxRect.width,doc:document.documentElement.scrollWidth}));
@@ -270,6 +368,32 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
   for(let i=0;i<24;i++){const row=document.createElement('div');row.style.height='42px';row.textContent='Mensaje '+i;messages.appendChild(row);}
   check(messages.scrollHeight>messages.clientHeight && getComputedStyle(messages).overflowY==='auto','historial largo: scroll interno');
   check(document.documentElement.scrollWidth<=390,'390px sala sin overflow horizontal',String(document.documentElement.scrollWidth));
+  messages.scrollTop=0;
+  const jump=document.getElementById('chat-scroll-bottom-btn');
+  updateChatJumpButton();
+  check(!jump.classList.contains('hidden'),'volver al final aparece al revisar el historial');
+  jump.click();
+  await new Promise(requestAnimationFrame);
+  check(chatAtLatestMessage(messages),'volver al final muestra el último mensaje');
+
+  const bubble=document.createElement('div');
+  messages.lastElementChild.append(bubble);
+  let replies=0;
+  bindChatMessageTouch(bubble,false,()=>{},()=>{replies++});
+  const touch=(type,x,y)=>{
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    const point={identifier:1,clientX:x,clientY:y};
+    Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[point]},changedTouches:{value:[point]}});
+    bubble.dispatchEvent(event);
+  };
+  touch('touchstart',30,50); touch('touchmove',55,52); touch('touchmove',88,52);
+  check(bubble.style.transform==='translateX(58px)' && bubble.previousElementSibling?.hasAttribute('data-ready'),'deslizar acompaña al dedo y señala cuándo responder');
+  touch('touchend',88,52);
+  check(replies===1 && !bubble.style.transform,'deslizar abre una respuesta y restablece la burbuja');
+  touch('touchstart',30,50); touch('touchmove',58,55); touch('touchcancel',58,55);
+  check(replies===1 && !bubble.style.transform,'cancelar el gesto limpia la burbuja');
+  touch('touchstart',30,50); touch('touchmove',36,100); touch('touchend',100,130);
+  check(replies===1,'el scroll vertical no activa una respuesta');
   window._resetChatViewport();
   check(room.style.height==='' && room.style.top==='' && room.style.bottom==='','al cerrar se limpian los estilos del viewport');
   document.body.setAttribute('data-mobile-test',checks.every(c=>c.ok)?'PASS':'FAIL');
@@ -325,6 +449,7 @@ check('Chromium a 390 px: sin overflow, teclado simulado, compositor y scroll vi
     const attached = await command('Target.attachToTarget', { targetId: page.targetId, flatten: true });
     const sessionId = attached.sessionId;
     await command('Page.enable', {}, sessionId);
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
     await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844 }, sessionId);
     const navigation = await command('Page.navigate', { url: 'http://127.0.0.1:' + fixtureServer.address().port }, sessionId);
     assert(!navigation.errorText, navigation.errorText);
