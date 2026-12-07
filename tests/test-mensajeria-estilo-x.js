@@ -42,7 +42,7 @@ const ctx = {
   filterChatInboxConversations: items => items, drexPresenceOnline: () => Promise.resolve(false),
   getChatLastReadKey: (u, id) => 'lr_' + u + '_' + id, chatUnreadAggActive: false, chatUnreadAggCache: {},
   DrexCloud: { auth: () => ({ currentUser: { uid: 'me' } }) },
-  window: {},
+  window: {}, chatInboxSubscription: null,
 };
 vm.createContext(ctx);
 vm.runInContext(code, ctx);
@@ -94,7 +94,7 @@ check('cada chat ofrece un botón propio de opciones', (last.match(/aria-label="
 check('datos: userConversations guarda lastSenderId (emisor y receptor)',
   html.includes('"/lastSenderId"]=senderUid;updates["userConversations/"+recipientId') && html.includes('+"/lastSenderId"]=senderUid;aggMemberUids=[senderUid,recipientId]'));
 check('datos: la bandeja lee lastSenderId y lo expone como lastMessageSenderId',
-  html.includes('lastMessageSenderId:lastSender}') && html.includes('let lastSender=meta.lastSenderId||""'));
+  html.includes('lastMessageSenderId:lastSender') && html.includes('let lastSender=meta.lastSenderId||""'));
 check('filtros: zona táctil de 44 px y estado accesible', /\.chat-filter-chip\s*\{[^}]*min-height: 44px/.test(html) && html.includes('btn.setAttribute("aria-pressed",String(btn.dataset.chatFilter===chatInboxFilter))'));
 check('sala: la hora de los mensajes usa el idioma de la app', html.includes('const _loc=drexChatLocale();'));
 check('sala: burbujas con cola estilo X y se retira al agrupar', html.includes('bubble.dataset.tail="1"') && html.includes('_prevTail.style.borderBottomRightRadius=""'));
@@ -107,7 +107,7 @@ check('estados de error/vacío de la bandeja con variables del tema',
 
 // ---------- C. v2: cabecera, presentación, compositor ----------
 check('cabecera: @usuario bajo el nombre (elemento + carga + oculto en grupos)', html.includes('id="chat-room-handle"') && html.includes('_h1.textContent="@"+data.username') && html.includes('getElementById("chat-room-handle")?.classList.add("hidden")'));
-check('datos: el perfil de chat expone username y displayName por separado', html.includes('username:data.username||"",displayName:data.displayName||""') && html.includes('otherHandle:other.username||""'));
+check('datos: el perfil de chat expone username y displayName por separado', html.includes('username:data.username||"",displayName:data.displayName||""') && html.includes('otherHandle:other?.username||lastProfile?.otherHandle'));
 check('sala: tarjeta de presentación (avatar, nombre, @usuario) solo en DMs y se retira si hay mensajes anteriores',
   html.includes('try{drexChatIntroCreate(container)}catch(_){}') && html.includes('if(currentChatIsGroup||!currentChatRecipient)return;const d=document.createElement("div");d.id="chat-room-intro"') && html.includes('document.getElementById("chat-room-intro")?.remove()'));
 check('compositor: foto y GIF dentro del campo redondeado, enviar aparece al escribir (ids y handlers intactos)',
