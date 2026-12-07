@@ -12247,7 +12247,7 @@ function submitSupportCase(){
     var emailed=!!ticket.emailSent;
     if(subjEl)subjEl.value="";if(msgEl)msgEl.value="";
     var box=document.getElementById("drex-support-success");
-    if(box)box.innerHTML='<div class="drex-support-success"><strong>'+_drexSupportEsc(_drexSupportT("Caso recibido","Case received","工单已收到"))+' · '+_drexSupportEsc(_drexSupportShortId(ticket.ticketId))+'</strong><p>'+_drexSupportEsc(emailed?_drexSupportT("Te enviamos un correo de confirmación. La respuesta del equipo aparecerá en tu caso.","We emailed you a confirmation. The team's reply will appear in your case.","我们已发送确认邮件。团队的回复会显示在你的工单中。"):_drexSupportT("Tu caso quedó guardado. La respuesta del equipo aparecerá en tu caso.","Your case is saved. The team's reply will appear in your case.","你的工单已保存。团队的回复会显示在你的工单中。"))+'</p><button type="button" class="drex-support-primary" onclick="openSupportCase(\''+ticket.ticketId+'\')">'+_drexSupportEsc(_drexSupportT("Ver mi caso","View my case","查看我的工单"))+'</button></div>';
+    if(box)box.innerHTML='<div class="drex-support-success"><strong>'+_drexSupportEsc(_drexSupportT("Caso recibido","Case received","工单已收到"))+' · '+_drexSupportEsc(_drexSupportShortId(ticket.ticketId))+'</strong><p>'+_drexSupportEsc(emailed?_drexSupportT("Te enviamos un correo de confirmación. La respuesta del equipo aparecerá en tu caso.","We emailed you a confirmation. The team's reply will appear in your case.","我们已发送确认邮件。团队的回复会显示在你的工单中。"):_drexSupportT("Tu caso quedó guardado, pero no se pudo confirmar el envío del correo. La respuesta del equipo aparecerá en tu caso.","Your case is saved, but we couldn't confirm that an email was sent. The team's reply will appear in your case.","工单已保存，但未能确认电子邮件是否发送。团队的回复会显示在工单中。"))+'</p><button type="button" class="drex-support-primary" onclick="openSupportCase(\''+ticket.ticketId+'\')">'+_drexSupportEsc(_drexSupportT("Ver mi caso","View my case","查看我的工单"))+'</button></div>';
     _drexSupportFormMsg("",true);
     _drexSupportLoadCases(true);
   }).catch(function(){
@@ -12354,15 +12354,20 @@ function _drexSupportAdminCard(t){
     +'<button type="button" class="drex-support-secondary is-small" onclick="setAdminCaseStatus(\''+t.ticketId+'\',\'resolved\')">Resuelta</button></div>'
     +'</div>';
 }
+function _drexSupportEmailWarning(){
+  try{if(typeof showMiniToast==="function")showMiniToast(_drexSupportT("No se envió el aviso por correo. Revisa la verificación del email y la configuración de SES.","The email notification was not sent. Check email verification and SES configuration.","电子邮件通知未发送。请检查邮箱验证和 SES 配置。"))}catch(_){}
+}
 function submitAdminReply(ticketId){
   var inp=document.getElementById("drex-admin-reply-"+ticketId);var text=(inp&&inp.value||"").trim();if(!text)return;
   inp.disabled=true;
-  DrexCloud.support.adminReply(ticketId,text).then(function(){
+  DrexCloud.support.adminReply(ticketId,text).then(function(result){
+    if(result&&result.emailSent===false)_drexSupportEmailWarning();
     _drexSupportLoadCases(true);
   }).catch(function(){}).finally(function(){inp.disabled=false});
 }
 function setAdminCaseStatus(ticketId,status){
-  DrexCloud.support.adminSetStatus(ticketId,status).then(function(){
+  DrexCloud.support.adminSetStatus(ticketId,status).then(function(result){
+    if(status==="resolved"&&result&&result.emailSent===false)_drexSupportEmailWarning();
     _drexSupportLoadCases(true);
   }).catch(function(){});
 }

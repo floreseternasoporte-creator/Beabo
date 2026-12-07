@@ -13,9 +13,9 @@
 //   GET  /health
 //
 // El cliente nunca toca la tabla: todo pasa por aquí con el ID token de
-// Cognito validado (JWKS). Al crear un caso se envía confirmación al
-// usuario y aviso al buzón; al responder el equipo se avisa al usuario;
-// al responder el usuario se avisa al buzón.
+// Cognito validado (JWKS). Los avisos al usuario solo usan el correo cuando
+// email_verified es true; las respuestas del equipo se incluyen como texto
+// plano. Al responder el usuario, el aviso va al buzón de soporte.
 
 const crypto = require('crypto');
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
@@ -119,6 +119,26 @@ function newTicketId() {
 }
 function shortId(id) { return String(id || '').slice(-6).toUpperCase(); }
 function cleanText(v, max) { return String(v || '').slice(0, max); }
+function verifiedEmail(claims) {
+  if (!claims || claims.email_verified !== true) return '';
+  const email = String(claims.email || '').trim();
+  if (!email || email.length > 254 || /[\u0000-\u001f\u007f\s,;<>]/.test(email) || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) return '';
+  return email;
+}
+function verifiedTicketEmail(ticket) {
+  if (!ticket || ticket.userEmailVerified !== true) return '';
+  return verifiedEmail({ email: ticket.userEmail, email_verified: true });
+}
+function safeEmailText(value, max = 4000) {
+  return String(value || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .slice(0, max)
+    .trim();
+}
+function safeEmailLine(value, max = 120) {
+  return safeEmailText(value, max).replace(/\s+/g, ' ').trim();
+}
 function isOwner(claims) {
   return typeof claims.email === 'string' && claims.email.toLowerCase() === INBOX.toLowerCase();
 }
@@ -132,10 +152,12 @@ async function createCase(claims, body) {
   const message = cleanText(body.message, 4000).trim();
   if (message.length < 10) return { status: 400, body: { error: 'message_too_short' } };
   const now = new Date().toISOString();
+  const userEmail = verifiedEmail(claims);
   const item = {
     ticketId: newTicketId(),
     userId: claims.sub,
-    userEmail: typeof claims.email === 'string' ? claims.email : '',
+    userEmail,
+    userEmailVerified: !!userEmail,
     subject: cleanText(body.subject, 120).trim() || 'Soporte',
     category: cleanText(body.category, 40) || 'other',
     priority: !!body.priority,
@@ -145,12 +167,12 @@ async function createCase(claims, body) {
     updatedAt: now,
   };
   await ddb.send(new PutCommand({ TableName: SUPPORT_TABLE, Item: item }));
-  const emailSent = item.userEmail
-    ? await sendMail(item.userEmail, 'Drex: recibimos tu caso de soporte',
+  const emailSent = userEmail
+    ? await sendMail(userEmail, 'Drex: recibimos tu caso de soporte',
         'Hola,\n\nRecibimos tu caso de soporte en Drex (referencia: ' + shortId(item.ticketId) + '). Nuestro equipo lo revisará y te responderemos en la app y por este correo.\n\nGracias por escribirnos.\n— Equipo Drex')
     : false;
   await sendMail(INBOX, '[Drex soporte] Nuevo caso ' + shortId(item.ticketId),
-    'Tipo: caso de soporte\nReferencia: ' + item.ticketId + '\nCategoría: ' + item.category + '\nAsunto: ' + item.subject + '\nUsuario (sub): ' + claims.sub + '\nCorreo del usuario: ' + (item.userEmail || '-') + '\nFecha: ' + now + '\n\nMensaje:\n' + message);
+    'Tipo: caso de soporte\nReferencia: ' + item.ticketId + '\nCategoría: ' + safeEmailLine(item.category, 40) + '\nAsunto: ' + safeEmailLine(item.subject, 120) + '\nUsuario (sub): ' + claims.sub + '\nCorreo verificado del usuario: ' + (item.userEmail || '-') + '\nFecha: ' + now + '\n\nMensaje:\n' + safeEmailText(message));
   return { status: 200, body: { ok: true, ticket: item, emailSent } };
 }
 
@@ -182,7 +204,7 @@ async function replyCase(claims, body) {
     ReturnValues: 'ALL_NEW',
   }));
   await sendMail(INBOX, '[Drex soporte] Respuesta en el caso ' + shortId(ticketId),
-    'El usuario respondió en su caso de soporte.\nReferencia: ' + ticketId + '\nCorreo del usuario: ' + (ticket.userEmail || '-') + '\nFecha: ' + now + '\n\nMensaje:\n' + message);
+    'El usuario respondió en su caso de soporte.\nReferencia: ' + ticketId + '\nCorreo verificado del usuario: ' + (verifiedTicketEmail(ticket) || '-') + '\nFecha: ' + now + '\n\nMensaje:\n' + safeEmailText(message));
   return { status: 200, body: { ok: true, ticket: r.Attributes } };
 }
 
@@ -224,11 +246,13 @@ async function adminReply(claims, body) {
     ExpressionAttributeValues: { ':empty': [], ':nm': [{ from: 'team', text: message, at: now }], ':st': 'reviewing', ':now': now },
     ReturnValues: 'ALL_NEW',
   }));
-  if (ticket.userEmail) {
-    await sendMail(ticket.userEmail, 'Drex: el equipo respondió a tu caso',
-      'Hola,\n\nEl equipo de Drex respondió a tu caso' + (ticket.subject ? ' «' + ticket.subject + '»' : '') + ' (referencia: ' + shortId(ticketId) + '). Entra a Drex, en Soporte, para verlo y responder.\n\n— Equipo Drex');
-  }
-  return { status: 200, body: { ok: true, ticket: r.Attributes } };
+  const userEmail = verifiedTicketEmail(ticket);
+  const safeSubject = safeEmailLine(ticket.subject, 120);
+  const emailSent = userEmail
+    ? await sendMail(userEmail, 'Drex: el equipo respondió a tu caso',
+        'Hola,\n\nEl equipo de Drex respondió a tu caso' + (safeSubject ? ' «' + safeSubject + '»' : '') + ' (referencia: ' + shortId(ticketId) + ').\n\nRespuesta del equipo:\n\n' + safeEmailText(message) + '\n\nTambién puedes verla y responder en Soporte dentro de Drex.\n\n— Equipo Drex')
+    : false;
+  return { status: 200, body: { ok: true, ticket: r.Attributes, emailSent } };
 }
 
 async function adminStatus(claims, body) {
@@ -246,21 +270,23 @@ async function adminStatus(claims, body) {
     ExpressionAttributeValues: { ':st': status, ':now': new Date().toISOString() },
     ReturnValues: 'ALL_NEW',
   }));
-  if (status === 'resolved' && ticket.userEmail) {
-    await sendMail(ticket.userEmail, 'Drex: tu caso fue resuelto',
-      'Hola,\n\nMarcamos tu caso de soporte' + (ticket.subject ? ' «' + ticket.subject + '»' : '') + ' como resuelto. Si el problema sigue, responde en tu caso dentro de Drex y lo reabrimos.\n\n— Equipo Drex');
-  }
-  return { status: 200, body: { ok: true, ticket: r.Attributes } };
+  const userEmail = status === 'resolved' ? verifiedTicketEmail(ticket) : '';
+  const safeSubject = safeEmailLine(ticket.subject, 120);
+  const emailSent = userEmail
+    ? await sendMail(userEmail, 'Drex: tu caso fue resuelto',
+      'Hola,\n\nMarcamos tu caso de soporte' + (safeSubject ? ' «' + safeSubject + '»' : '') + ' como resuelto. Si el problema sigue, responde en tu caso dentro de Drex y lo reabrimos.\n\n— Equipo Drex')
+    : false;
+  return { status: 200, body: { ok: true, ticket: r.Attributes, emailSent } };
 }
 
 async function reportNotify(claims, body) {
-  const reference = cleanText(body.reference, 80);
-  const userEmail = typeof claims.email === 'string' && claims.email.includes('@') ? claims.email : '';
+  const reference = safeEmailLine(body.reference, 80);
+  const userEmail = verifiedEmail(claims);
   const userEmailSent = userEmail
     ? await sendMail(userEmail, 'Drex: recibimos tu reporte',
         'Hola,\n\nRecibimos tu reporte en Drex' + (reference ? ' (referencia: ' + reference + ')' : '') + '. Nuestro equipo lo revisará.\n\nGracias por escribirnos.\n— Equipo Drex')
     : false;
-  const inboxSent = await sendMail(INBOX, '[Drex soporte] Nuevo reporte' + (reference ? ' ' + reference : ''),
+  const inboxSent = await sendMail(INBOX, '[Drex soporte] Nuevo reporte',
     'Tipo: reporte\nReferencia: ' + (reference || '-') + '\nUsuario (sub): ' + claims.sub + '\nCorreo del usuario: ' + (userEmail || '-') + '\nFecha: ' + new Date().toISOString());
   return { status: 200, body: { ok: true, userEmailSent, inboxSent } };
 }

@@ -5699,10 +5699,10 @@ function withCredRetry(opFn) {
     },
     adminReply: function (ticketId, message) {
       return supportCall('/support/admin/reply', { ticketId: ticketId, message: String(message || '').slice(0, 4000) })
-        .then(function (d) { return d.ticket; });
+        .then(function (d) { var t = d.ticket || {}; if (typeof d.emailSent === 'boolean') t.emailSent = d.emailSent; return t; });
     },
     adminSetStatus: function (ticketId, status) {
-      return supportCall('/support/admin/status', { ticketId: ticketId, status: status }).then(function (d) { return d.ticket; });
+      return supportCall('/support/admin/status', { ticketId: ticketId, status: status }).then(function (d) { var t = d.ticket || {}; if (typeof d.emailSent === 'boolean') t.emailSent = d.emailSent; return t; });
     }
   };
 
