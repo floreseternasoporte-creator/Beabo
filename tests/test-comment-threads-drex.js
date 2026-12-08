@@ -40,5 +40,5 @@ state.toggleIgReplies('p');
 assert.equal(aria,'false');assert.match(render(),/class="hidden drex-comment-thread/);
 assert.doesNotMatch(render('first',parent,{content:'sin',replies:{x:{hidden:true}}}),/toggleIgReplies/);
 assert.match(html,/if\(noteId!==currentPostId\)_expandedCommentReplies.clear\(\)/);
-assert.match(html,/currentPostId=null;_expandedCommentReplies.clear\(\)/);
+assert.match(html,/currentPostId=null;_commentNoticeTarget=null;_expandedCommentReplies.clear\(\)/);
 console.log('OK: el hilo se mantiene abierto, es accesible y no revela respuestas ocultas.');
