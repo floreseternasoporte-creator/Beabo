@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8'), html=read('index.html');assert.equal(html,read('404.html'));
+const begin=html.indexOf('function drexSearchPostMedia'),end=html.indexOf('function renderPhotosList',begin);
+assert(begin>0&&end>begin);
+assert.match(html,/grid-template-columns: 40px minmax\(0, 1fr\)/);
+assert.match(html,/\.drex-search-post-avatar \{[^}]*width: 40px; height: 40px; border-radius: 50%/);
+assert.match(html,/\.drex-search-post-avatar img \{[^}]*object-fit: cover/);
+const rows=[],opened=[], hydrated=[];let searchClosed=false;let imgSrc, onError;
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+const list={appendChild:r=>rows.push(r),innerHTML:''};
+const document={getElementById:id=>id==='search-posts-list'?list:null,createElement:()=>({querySelector:()=>({addEventListener:(name,fn)=>{assert.equal(name,'error');onError=()=>fn();},getAttribute:()=>imgSrc,set src(v){imgSrc=v;}})})};
+const ctx=vm.createContext({document,escapeHtml:esc,escapeHTML:esc,appT:x=>x,getSafeMediaUrl:x=>x||'',getVerificationIconByAuthor:()=>'',formatRelativeTime:()=>'hace 1 h',drexHistorialPollPreview:()=> '¿Quién gana?',hydrateIdentitySlots:r=>hydrated.push(r),loadUserFrame:()=>{},closeSearch:()=>{searchClosed=true},openCommentsView:id=>opened.push(id),drexSearchEmptyHTML:x=>x,drexPostSearchEmptyHint:()=>''});
+vm.runInContext(html.slice(begin,end),ctx);
+ctx.renderPostsList([{id:'wide',authorName:'Una cuenta con un nombre muy largo '.repeat(5),userId:'legacy',authorImage:'https://example.com/wide.jpg',content:'<Nota>',title:'La noticia',timestamp:1000,upvotes:4,downvotes:1,commentsCount:1},{id:'poll',poll:{},commentsCount:0},{id:'photos',imageCount:2},{id:'gif',gifUrl:'gif'},{id:'video',videoUrl:'video',timestamp:'invalid'},{id:'audio',audioUrl:'audio'}]);
+assert.equal(rows.length,6);assert.equal(hydrated.length,6);assert.equal(rows[0].type,'button');
+assert.match(rows[0].innerHTML,/width="40" height="40"/);
+assert.match(rows[0].innerHTML,/data-author-id="legacy"/);
+assert.match(rows[0].innerHTML,/1970-01-01T00:00:01\.000Z/);
+assert.match(rows[0].innerHTML,/&lt;Nota>/);
+assert.match(rows[0].innerHTML,/La noticia/);
+assert.match(rows[0].innerHTML,/4 votos a favor/);
+assert.match(rows[0].innerHTML,/1 respuesta</);
+assert.match(rows[1].innerHTML,/¿Quién gana\?/);
+assert.match(rows[1].innerHTML,/>Encuesta</);
+assert.match(rows[1].innerHTML,/0 respuestas</);
+for(const [i,type] of [[2,'Foto'],[3,'GIF'],[4,'Video'],[5,'Audio']]){
+  assert(rows[i].innerHTML.includes('>'+type+'<'));
+  assert(!rows[i].innerHTML.includes('Sin texto'));
+  assert(!rows[i].innerHTML.includes('<time'));
+}
+rows[0].onclick();assert(searchClosed);assert.deepEqual(opened,['wide']);
+imgSrc='broken';onError();assert.match(imgSrc,/^data:image\/svg\+xml;base64,/);
+ctx.renderPostsList([]);assert.match(list.innerHTML,/No hay posts/);
+console.log('OK: search post details, square avatar, broken image fallback, metadata, and opening the post.');
