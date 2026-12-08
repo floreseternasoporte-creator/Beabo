@@ -73,7 +73,7 @@ function check(name, cond, extra) {
   // cableado
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  check('index.html carga drex-feed-live.js', html.includes('<script defer src="drex-feed-live.js"></script>'));
+  check('index.html carga drex-feed-live.js', /<script defer src="drex-feed-live\.js(?:\?[^"]+)?"><\/script>/.test(html));
   check('sw.js precachea drex-feed-live.js', sw.includes("'./drex-feed-live.js'"));
   check('existe la píldora #feed-new-posts-pill', html.includes('id="feed-new-posts-pill"') && html.includes('onclick="drexFeedFlushNewPosts()"'));
   check('el feed encola publicaciones en vivo', html.includes('ctx._newBuf.add(note)') && html.includes('shouldBufferNewPost'));
