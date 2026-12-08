@@ -24,7 +24,7 @@ function extractFn(src, name) {
 }
 
 // ---------- A. conductual: filas de la bandeja ----------
-const names = ['drexChatLocale', 'drexInboxIsPlaceholderMsg', 'drexInboxDisplayName', 'drexInboxUnreadCount', 'drexInboxRowHtml', 'renderAntesalaRequestsSection',
+const names = ['openNewChatView', 'drexChatLocale', 'drexInboxIsPlaceholderMsg', 'drexInboxDisplayName', 'drexInboxUnreadCount', 'drexInboxRowHtml', 'renderAntesalaRequestsSection',
   'renderChatConversations', 'isLegacyChatConversationUnread', 'isChatConversationUnread'];
 const code = names.map(n => extractFn(html, n)).filter(Boolean).join('\n');
 check('se extraen las funciones reales (' + names.length + ')', names.every(n => code.includes('function ' + n + '(')));
@@ -87,6 +87,30 @@ check('grupo: avatar de respaldo usa una superficie que respeta el tema', out.in
 out = render([{ ...dm, pinnedAt: 0, isRequest: true }]);
 check('solicitudes: se muestran en un acceso separado de los chats', !out.includes('openChatRoomFromInbox') && els['chat-inbox-requests'].innerHTML.includes('openChatRequestsView()'));
 check('bandeja vacía: mensaje claro para iniciar una conversación', out.includes('chat-inbox-empty') && out.includes('Sin conversaciones aún'));
+check('bandeja vacía: ofrece Nuevo mensaje y no manda a buscar el botón de arriba',
+  /<button type="button" class="chat-inbox-empty-action" onclick="openNewChatView\(\)">[\s\S]*?<span>Nuevo mensaje<\/span>/.test(out)
+  && !out.includes('botón de arriba'));
+let opened = false, focused = false, hideNav = false, search = null;
+els['chat-inbox-view'] = { classList: { add(value) { check('acción oculta bandeja', value === 'hidden'); } } };
+els['new-chat-view'] = { classList: { remove(value) { opened = value === 'hidden'; } } };
+els['new-chat-search-input'] = { value: 'anterior', focus() { focused = true; } };
+Object.assign(ctx, {
+  drexInboxTypingStop() {}, syncSearchClearButton() {},
+  setBottomNavVisibility(value) { hideNav = value === false; },
+  searchUsersForNewChat(value) { search = value; },
+});
+vm.runInContext(out.match(/class="chat-inbox-empty-action" onclick="([^"]+)"/)[1], ctx);
+check('Nuevo mensaje abre el selector, limpia y enfoca la búsqueda', opened && focused && hideNav && search === '' && els['new-chat-search-input'].value === '');
+const originalFilter = ctx.filterChatInboxConversations;
+ctx.filterChatInboxConversations = () => [];
+out = render([dm]);
+check('sin coincidencias no se confunde con una bandeja nueva', out.includes('Sin resultados') && !out.includes('chat-inbox-empty-action'));
+ctx.filterChatInboxConversations = originalFilter;
+out = render([{ ...dm, archivedAt: 1 }]);
+check('archivadas: mantiene su acceso separado y no muestra el botón de bienvenida', out.includes('Archivadas') && !out.includes('chat-inbox-empty-action'));
+ctx.chatInboxSubscription = { hasData: false };
+check('cargando: no muestra la bandeja vacía antes de recibir datos', render([]) === '');
+ctx.chatInboxSubscription = null;
 const last = render([dm, { ...dm, id: 'c2', otherUid: 'u3' }]);
 check('cada chat ofrece un botón propio de opciones', (last.match(/aria-label="Opciones"/g) || []).length === 2);
 
