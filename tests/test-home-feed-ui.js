@@ -23,3 +23,33 @@ for (const mode of ['foryou', 'popular']) {
 }
 assert.equal(fs.readFileSync(path.join(root, '404.html'), 'utf8'), html);
 console.log('OK: Inicio conserva sus pestañas y abre el editor o la búsqueda según el estado.');
+
+const errorStart = html.indexOf('function snfFeedErrorHTML(');
+const errorEnd = html.indexOf('function snfFeedEmptyHTML(', errorStart);
+assert.ok(errorStart >= 0 && errorEnd > errorStart);
+const calls = [];
+const retryContext = vm.createContext({
+  appT: value => value,
+  escapeHtml: value => value,
+  currentFeedTab: 'following',
+  currentFeedFlairFilter: 'music',
+  location: { reload: () => assert.fail('Intentar de nuevo no debe recargar la página') },
+  loadNotes: (showLoader, mode) => {
+    calls.push([showLoader, mode, retryContext.currentFeedFlairFilter]);
+    return 'loading';
+  },
+});
+vm.runInContext(html.slice(errorStart, errorEnd), retryContext);
+const errorMarkup = vm.runInContext('snfFeedErrorHTML()', retryContext);
+const retryClick = errorMarkup.match(/<button onclick="([^"]+)"/)[1];
+assert.equal(vm.runInContext(retryClick, retryContext), 'loading');
+retryContext.currentFeedTab = 'popular';
+vm.runInContext(retryClick, retryContext);
+retryContext.currentFeedTab = '';
+vm.runInContext(retryClick, retryContext);
+assert.deepEqual(calls, [
+  [true, 'following', 'music'],
+  [true, 'popular', 'music'],
+  [true, 'foryou', 'music'],
+]);
+console.log('OK: Reintentar mantiene el filtro, recarga la pestaña activa y no refresca la página.');
