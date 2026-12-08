@@ -18,13 +18,16 @@ function root(id){
   },querySelector(sel){return elements[sel.slice(1)]||null;}};
 }
 root('drex-support-list-root');root('drex-support-root');root('drex-case-root');
-let fail=true;
+let fail=true,replyFails=true;const replies=[];
 const c=vm.createContext({document:{getElementById:id=>elements[id]||null},window:{DrexCloud:true},_hp:x=>x,_helpLang:()=> 'es',
   _helpNavGo:v=>nav.push(v),_helpNavStack:[],setInterval:()=>1,clearInterval(){},
   localStorage:{getItem:()=>null,setItem(){}},
   DrexCloud:{auth:()=>({currentUser:{uid:'qa'}}),support:{isOwner:()=>false,listMyTickets:()=>Promise.resolve([]),createTicket:(subject,message,meta)=>{
     sent.push({subject,message,category:meta.category});
     return fail?Promise.reject(Error('offline')):Promise.resolve({ticketId:'qa-ticket',subject,category:meta.category,status:'received',messages:[{from:'user',text:message}]});
+  },replyToTicket:(ticketId,text)=>{
+    replies.push({ticketId,text});
+    return replyFails?Promise.reject(Error('offline')):Promise.resolve({ticketId,subject:'Ayuda',category:'messages',status:'reviewing',messages:[{from:'user',text,at:'2026-12-07T10:00:00Z'}]});
   }}}
 });
 const a=s.indexOf('function _drexSupportEsc'),b=s.indexOf('const DREX_HELP_CHEV',a);assert(a>0&&b>a);vm.runInContext(s.slice(a,b),c);
@@ -44,6 +47,24 @@ const tick=()=>new Promise(r=>setImmediate(r));
   c.openSupportCase('qa-ticket');assert.match(elements['drex-case-root'].innerHTML,/La pantalla deja/);
   elements['drex-case-reply'].value='Esto sigue pasando.';
   c._drexSupportRenderCase();assert.equal(elements['drex-case-reply'].value,'Esto sigue pasando.');
+  const thread=elements['drex-case-root'].innerHTML;
+  assert.match(thread,/<textarea id="drex-case-reply" rows="1"/);
+  assert.match(thread,/role="log"/);
+  const sample=c._drexSupportThreadHtml([
+    {from:'team',text:'Primer mensaje',at:'2026-12-07T10:00:00Z'},
+    {from:'team',text:'Seguimiento',at:'2026-12-07T12:00:00Z'},
+    {from:'user',text:'<mensaje>',at:'2026-12-08T12:00:00Z'}
+  ]);
+  assert.equal((sample.match(/class="drex-case-day"/g)||[]).length,2);
+  assert.equal((sample.match(/class="drex-case-sender"/g)||[]).length,2);
+  assert.match(sample,/&lt;mensaje&gt;/);
+  c.submitCaseReply();c.submitCaseReply();await tick();
+  assert.equal(replies.length,1);
+  assert.equal(elements['drex-case-reply'].value,'Esto sigue pasando.');
+  assert.match(elements['drex-case-msg'].textContent,/No se envió/);
+  replyFails=false;c.submitCaseReply();await tick();
+  assert.equal(replies.length,2);
+  assert.equal(elements['drex-case-reply'].value,'');
   c.openSupportCases();await tick();assert.equal(nav.at(-1),'help-support');
   assert(!elements['drex-support-list-root'].innerHTML.includes('<textarea'));
   assert.match(elements['drex-support-cases'].innerHTML,/Aún no tienes solicitudes/);
