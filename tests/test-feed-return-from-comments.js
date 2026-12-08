@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const read=name=>readFileSync(join(__dirname,'..',name),'utf8');
 const html=read('index.html');
 assert.equal(html,read('404.html'));
-const section=html.slice(html.indexOf('let _commentsFeedReturn=null;'),html.indexOf('function openCommentsView(noteId)'));
+const section=html.slice(html.indexOf('let _commentsFeedReturn=null;'),html.indexOf('function openCommentsView('));
 const classes=new Set();
 const frames=[];
 const fixedRect={top:68,bottom:668};
