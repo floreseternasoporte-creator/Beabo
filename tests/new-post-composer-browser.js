@@ -27,6 +27,7 @@ const server = http.createServer((req, res) => {
     const page = await browser.newPage();
     page.setDefaultTimeout(4000);
     await page.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true });
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     await page.setRequestInterception(true);
     page.on('request', req => req.url().startsWith(base + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort());
     await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -59,13 +60,15 @@ const server = http.createServer((req, res) => {
     assert.equal(result.previewPlayerAvailable, true, 'the native video preview player must remain available');
     assert.equal(result.previewSourceAssignable, true, 'the video preview must accept its source');
     assert.equal(result.previewSourceClearable, true, 'the video preview source must remain removable');
-    const preview = await page.evaluate(() => {
+    await page.evaluate(() => {
+      document.getElementById('splash-screen')?.style.setProperty('display', 'none', 'important');
       creatorHubSelectFormat('post');
-      const input = document.getElementById('note-content-fullscreen');
-      input.value = 'Un <detalle> del borrador';
+    });
+    await page.type('#note-content-fullscreen', 'Un <detalle> del borrador');
+    const preview = await page.evaluate(() => {
       document.getElementById('note-audience-selector').value = 'private';
       selectNoteFlair('arte');
-      const photo = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1Z8AAAAASUVORK5CYII='), ch => ch.charCodeAt(0));
+      const photo = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPUN97BAANMDEgANwcAN48BIoe4oQcAAAAASUVORK5CYII='), ch => ch.charCodeAt(0));
       notePostImageFiles.push(new File([photo], 'foto.png', {type:'image/png'}));
       document.getElementById('note-image-alt').value = 'Mi foto de prueba';
       const trigger = document.getElementById('drex-post-preview-trigger');
@@ -79,16 +82,31 @@ const server = http.createServer((req, res) => {
         selected: document.getElementById('note-audience-selector').selectedOptions[0].textContent,
         tag: document.getElementById('drex-preview-tag').textContent, alt: img?.alt,
         contained: dialog.getBoundingClientRect().width <= innerWidth,
+        bottom: Math.abs(dialog.getBoundingClientRect().bottom - innerHeight) < 2,
+        headerActions: dialog.querySelectorAll('header button').length,
+        edit: dialog.querySelector('footer button').textContent,
+
       };
     });
     assert.equal(preview.opened, true);
     assert.equal(preview.contained, true);
+    assert.equal(preview.bottom, true);
+    assert.equal(preview.headerActions, 0);
+    assert.match(preview.edit, /Volver a editar|Back to editing/);
+    await page.evaluate(() => {
+      const input = document.getElementById('note-content-fullscreen');
+      input.value += ' actualizado';
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+    await page.waitForFunction(() => document.getElementById('drex-preview-text').textContent.endsWith(' actualizado'));
+
     assert.equal(preview.text, 'Un <detalle> del borrador');
     assert.equal(preview.markup, 0, 'drafts are rendered as plain text');
     assert.equal(preview.audience, preview.selected);
     assert.match(preview.tag, /arte|art/i);
     assert.equal(preview.alt, 'Mi foto de prueba');
-    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('#drex-preview-attachments img')?.naturalWidth === 4);
+    await page.click('#drex-post-preview-close');
     await page.waitForFunction(() => !document.getElementById('drex-post-preview').open && document.querySelectorAll('#drex-preview-attachments img').length === 0);
     const kept = await page.evaluate(() => ({
       value: document.getElementById('note-content-fullscreen').value,
@@ -96,7 +114,40 @@ const server = http.createServer((req, res) => {
       focus: document.activeElement?.id,
       active: document.getElementById('note-creation-fullscreen').classList.contains('active'),
     }));
-    assert.deepEqual(kept, {value:'Un <detalle> del borrador',files:1,focus:'drex-post-preview-trigger',active:true});
+    assert.deepEqual(kept, {value:'Un <detalle> del borrador actualizado',files:1,focus:'drex-post-preview-trigger',active:true});
+    await page.evaluate(() => {
+      removeImageFullscreen();
+      setNotePostGif('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+    });
+    await page.click('#drex-post-preview-trigger');
+    await page.waitForFunction(() => {
+      const img = document.querySelector('#drex-preview-attachments img');
+      return img?.complete && img.naturalWidth === 1 && img.src.startsWith('data:image/gif');
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.getElementById('drex-post-preview').open && document.querySelectorAll('#drex-preview-attachments img').length === 0);
+    // A 32x32, three-frame VP8 WebM fixture, generated for this test.
+    const clip = 'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIvEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIZ7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAcsAAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIBPx5aaZPW4ycgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIBPx5aaZPW4xnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjMwMDAwMDAwMAAfQ7Z18eeBAKO+gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghaB6A/v8GUH/0cb9HG/Rxv/Rxv/sHf0Hf0Hf6cACjlYEAZACxAQAFEKwAGAAYWC/0AAhwAKOVgQDIALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==';
+    await page.evaluate(b64 => {
+      removeImageFullscreen();
+      notePostVideoFile = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'clip.webm', {type:'video/webm'});
+      renderNoteVideoPreview();
+    }, clip);
+    await page.click('#drex-post-preview-trigger');
+    await page.waitForFunction(() => {
+      const video = document.querySelector('#drex-preview-attachments video');
+      return video?.paused && video.controls && video.playsInline && video.videoWidth === 32;
+    });
+    const played = await page.evaluate(async () => {
+      const video = document.querySelector('#drex-preview-attachments video');
+      video.muted = true;
+      await video.play();
+      return !video.paused || video.ended;
+    });
+    assert.equal(played,true);
+    await page.click('#drex-post-preview-close');
+    await page.waitForFunction(() => !document.querySelector('#drex-preview-attachments video'));
+    console.log('PASS actual typing, live text updates, photo, GIF and playable local video inside the mobile preview sheet.');
     console.log('PASS draft preview shows text, photo, visibility and tag without mutating the editor.');
     console.log('PASS New Post opens repeatedly and the original video preview remains available:', JSON.stringify(result));
   } finally {
