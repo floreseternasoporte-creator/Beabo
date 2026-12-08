@@ -26,6 +26,7 @@ const server = http.createServer((req, res) => {
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(4000);
+    await page.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true });
     await page.setRequestInterception(true);
     page.on('request', req => req.url().startsWith(base + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort());
     await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -58,6 +59,45 @@ const server = http.createServer((req, res) => {
     assert.equal(result.previewPlayerAvailable, true, 'the native video preview player must remain available');
     assert.equal(result.previewSourceAssignable, true, 'the video preview must accept its source');
     assert.equal(result.previewSourceClearable, true, 'the video preview source must remain removable');
+    const preview = await page.evaluate(() => {
+      creatorHubSelectFormat('post');
+      const input = document.getElementById('note-content-fullscreen');
+      input.value = 'Un <detalle> del borrador';
+      document.getElementById('note-audience-selector').value = 'private';
+      selectNoteFlair('arte');
+      const photo = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1Z8AAAAASUVORK5CYII='), ch => ch.charCodeAt(0));
+      notePostImageFiles.push(new File([photo], 'foto.png', {type:'image/png'}));
+      document.getElementById('note-image-alt').value = 'Mi foto de prueba';
+      const trigger = document.getElementById('drex-post-preview-trigger');
+      trigger.click();
+      const dialog = document.getElementById('drex-post-preview');
+      const line = document.getElementById('drex-preview-text');
+      const img = document.querySelector('#drex-preview-attachments img');
+      return {
+        opened: dialog.open && !trigger.hidden, text: line.textContent, markup: line.children.length,
+        audience: document.getElementById('drex-preview-audience').textContent,
+        selected: document.getElementById('note-audience-selector').selectedOptions[0].textContent,
+        tag: document.getElementById('drex-preview-tag').textContent, alt: img?.alt,
+        contained: dialog.getBoundingClientRect().width <= innerWidth,
+      };
+    });
+    assert.equal(preview.opened, true);
+    assert.equal(preview.contained, true);
+    assert.equal(preview.text, 'Un <detalle> del borrador');
+    assert.equal(preview.markup, 0, 'drafts are rendered as plain text');
+    assert.equal(preview.audience, preview.selected);
+    assert.match(preview.tag, /arte|art/i);
+    assert.equal(preview.alt, 'Mi foto de prueba');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.getElementById('drex-post-preview').open && document.querySelectorAll('#drex-preview-attachments img').length === 0);
+    const kept = await page.evaluate(() => ({
+      value: document.getElementById('note-content-fullscreen').value,
+      files: notePostImageFiles.length,
+      focus: document.activeElement?.id,
+      active: document.getElementById('note-creation-fullscreen').classList.contains('active'),
+    }));
+    assert.deepEqual(kept, {value:'Un <detalle> del borrador',files:1,focus:'drex-post-preview-trigger',active:true});
+    console.log('PASS draft preview shows text, photo, visibility and tag without mutating the editor.');
     console.log('PASS New Post opens repeatedly and the original video preview remains available:', JSON.stringify(result));
   } finally {
     await browser.close();
