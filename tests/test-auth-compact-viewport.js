@@ -1,0 +1,35 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
+const html = read('index.html');
+assert.equal(html, read('404.html'));
+assert.match(html, /#auth-form > \.drex-auth-main > \[id\] \{[^}]*overflow-y: auto;/);
+assert.match(html, /#auth-form > \.drex-auth-main > \[id\] > \.flex-1 \{ flex: 1 0 auto;/);
+const script = html.match(/\(function drexAuthKeyboardViewport\(\) \{[\s\S]*?\}\)\(\);/)[0];
+const style = new Map(), attrs = new Map(), events = new Map();
+const listen = key => (name, fn) => events.set(key + name, fn);
+const active = { readOnly: false, matches: () => true };
+const gate = { contains: node => node === active, style: { setProperty: (k,v) => style.set(k,v), removeProperty: k => style.delete(k) },
+  setAttribute: (k,v) => attrs.set(k,v), removeAttribute: k => attrs.delete(k), addEventListener: listen('gate:') };
+const document = { getElementById: () => gate, activeElement: active };
+let frame;
+const visualViewport = { height: 410, scale: 1, addEventListener: listen('visual:') };
+const window = { visualViewport, innerWidth: 390, innerHeight: 730, addEventListener: listen('window:'),
+  requestAnimationFrame(fn) { frame = fn; return 1; } };
+vm.runInNewContext(script, { window, document });
+const fire = name => { events.get(name)(); frame(); };
+const cssHeight = '--drex-auth-visible-height';
+fire('gate:focusin'); assert.equal(style.get(cssHeight), '410px');
+assert(attrs.has('data-drex-keyboard-open'));
+visualViewport.height = 730;
+fire('visual:resize'); assert(!style.has(cssHeight)); assert(!attrs.has('data-drex-keyboard-open'));
+visualViewport.height = 410; visualViewport.scale = 2;
+fire('visual:resize'); assert(!style.has(cssHeight), 'zoom must not be mistaken for keyboard');
+visualViewport.scale = 1; window.innerWidth = 1200;
+fire('window:resize'); assert(!style.has(cssHeight), 'desktop layout stays unchanged');
+window.innerWidth = 390; fire('window:resize'); assert(style.has(cssHeight));
+document.activeElement = {}; fire('gate:focusout'); assert(!style.has(cssHeight));
+console.log('OK: auth steps scroll; keyboard shrinks only the active mobile form, not desktop or zoom.');

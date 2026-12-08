@@ -6062,8 +6062,53 @@ body:not(.theme-dark) #auth-form, body:not(.theme-dark) #twofactor-challenge-vie
 #auth-form input:focus, #twofactor-challenge-view input:focus { --tw-ring-color: #2F33B8 !important; }
 #auth-form button[style*="#2F33B8"]:active { filter: brightness(0.92); }
 #auth-form #forgotPasswordBtn { color: #2F33B8 !important; font-weight: 700; }
+/* Each step owns its scroll, while the gate and desktop brand stay put. */
+#auth-form > .drex-auth-main > [id] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+#auth-form > .drex-auth-main > [id] > .flex-1 { flex: 1 0 auto; }
+#auth-form #reg-success-step { justify-content: safe center; }
+@media (max-height: 700px) {
+  #auth-form > .drex-auth-main > [id] > .pt-10 { padding-top: 1.25rem; }
+  #auth-form > .drex-auth-main > [id] > .pb-10 { padding-bottom: 1.25rem; }
+}
+#auth-form[data-drex-keyboard-open] > .drex-auth-main > [id] > .pt-10 { padding-top: 1.25rem; }
+#auth-form[data-drex-keyboard-open] > .drex-auth-main > [id] > .pb-10 { padding-bottom: 1.25rem; }
 </style>
-<div id="auth-form" class="drex-gate hidden w-full h-screen flex flex-col relative overflow-hidden bg-[var(--theme-bg)]" style="height:100dvh;">
+<div id="auth-form" class="drex-gate hidden w-full h-screen flex flex-col relative overflow-hidden bg-[var(--theme-bg)]" style="height:100dvh;height:var(--drex-auth-visible-height, 100dvh);">
+<script>
+/* Mobile keyboards can shrink the visual viewport without changing dvh. */
+(function drexAuthKeyboardViewport() {
+  const gate = document.getElementById("auth-form");
+  const viewport = window.visualViewport;
+  if (!gate || !viewport) return;
+  let frame = 0;
+  function update() {
+    frame = 0;
+    const active = document.activeElement;
+    const typing = active && gate.contains(active) && !active.readOnly &&
+      active.matches('input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"], textarea');
+    const keyboard = window.innerWidth < 1024 && typing &&
+      Math.abs(viewport.scale - 1) < 0.02 && window.innerHeight - viewport.height > 110;
+    if (keyboard) {
+      gate.style.setProperty("--drex-auth-visible-height", Math.floor(viewport.height) + "px");
+      gate.setAttribute("data-drex-keyboard-open", "");
+    } else {
+      gate.style.removeProperty("--drex-auth-visible-height");
+      gate.removeAttribute("data-drex-keyboard-open");
+    }
+  }
+  function schedule() { if (!frame) frame = window.requestAnimationFrame(update); }
+  gate.addEventListener("focusin", schedule);
+  gate.addEventListener("focusout", schedule);
+  viewport.addEventListener("resize", schedule);
+  window.addEventListener("resize", schedule);
+})();
+</script>
 
     
     <div class="drex-auth-brand" aria-hidden="true">
