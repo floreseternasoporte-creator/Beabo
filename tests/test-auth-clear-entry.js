@@ -6,12 +6,16 @@ const cut=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i
 const entry=cut('id="auth-options"','id="login-options"');
 const login=cut('id="login-options"','id="email-step"');
 const reg=cut('id="reg-name-step"','id="reg-birthdate-step"');
-for(const provider of ['Google','Facebook']){
+for(const provider of ['Google']){
  const pattern=new RegExp('signInWith'+provider+'\\(\\)');
  assert.match(entry,pattern);assert.match(login,pattern);assert.doesNotMatch(reg,pattern);
 }
 assert.match(login,/Correo, usuario o teléfono/);
-assert.match(login,/id="continueWithPhone"/);
+assert.doesNotMatch(html,/signInWithFacebook|FacebookProvider|id="(?:continueWithPhone|goToFacebookBtn|socialBtn-facebook)"/);
+assert.match(html,/continueWithEmail\.addEventListener\("click",\(\)=>\{showAuthSection\(emailStep\)\}\)/);
+assert.match(html,/id="emailInput"[^>]+placeholder="Teléfono, correo electrónico o nombre de usuario"/);
+assert.match(reg,/<label for="regFirstName"[^>]*>Nombre<\/label>/);
+assert.match(reg,/id="regNameError" role="alert"/);
 assert.match(login,/id="loginForgotBtn"/);
 let activated=0,prevented=0;
 const action=reg.match(/id="regFirstName"[^>]* onkeydown="([^"]+)"/)[1];
