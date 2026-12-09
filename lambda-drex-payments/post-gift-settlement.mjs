@@ -5,8 +5,8 @@ const fail = (code) => { throw Object.assign(new Error(code), { code }); };
 const cents = (v) => Number.isSafeInteger(v) && v >= 0;
 const id = (v) => typeof v === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
 
-export function preparePostGiftSettlement({ order, intent, charge, transaction, splitBasis, liveMode }) {
-  if (typeof liveMode !== "boolean" || !["net", "gross"].includes(splitBasis)) fail("missing_settlement_policy");
+export function preparePostGiftSettlement({ order, intent, charge, transaction, liveMode }) {
+  if (typeof liveMode !== "boolean") fail("missing_settlement_mode");
   if (!order || !["id", "postId", "giftId", "buyerId", "creatorId", "paymentIntentId"].every((key) => id(order[key])) ||
       order.creatorId === order.buyerId || !cents(order.amountMinor) || !order.amountMinor ||
       order.currency !== "usd" || order.liveMode !== liveMode) fail("invalid_order");
@@ -25,15 +25,14 @@ export function preparePostGiftSettlement({ order, intent, charge, transaction, 
       [intent.amount, intent.amount_received, charge.amount, charge.amount_captured, transaction.amount].some((v) => v !== amount) ||
       !cents(transaction.fee) || !cents(transaction.net) || transaction.net !== amount - transaction.fee) fail("amount_mismatch");
 
-  const basis = splitBasis === "net" ? transaction.net : amount;
-  // Any indivisible cent stays with Drex. In gross mode Drex bears Stripe fees.
-  const creatorMinor = Math.floor(basis / 2);
-  if (!creatorMinor || creatorMinor > transaction.net) fail("insufficient_proceeds");
+  // Deduct Stripe fees first. The creator is rounded to the nearest lower cent.
+  const creatorMinor = Math.floor(transaction.net / 2);
+  if (!creatorMinor) fail("insufficient_proceeds");
   return Object.freeze({
     orderId: order.id, paymentIntentId: intent.id, chargeId: charge.id, balanceTransactionId: transaction.id,
     postId: order.postId, giftId: order.giftId, buyerId: order.buyerId, creatorId: order.creatorId,
     inputMinor: amount, feeMinor: transaction.fee, creatorMinor, platformMinor: transaction.net - creatorMinor,
-    currency: order.currency, splitBasis, liveMode,
+    currency: order.currency, splitBasis: "net", liveMode,
     // Use the ID as a conditional-write key, not just as a label.
     settlementId: 'post-gift:' + intent.id,
     state: "pending_transfer",
