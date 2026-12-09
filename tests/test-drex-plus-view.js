@@ -28,6 +28,7 @@ function setup(options={}) {
     PLUS_PLANS:Object.fromEntries(["monthly","quarterly","semiannual","yearly"].map((id,i)=>[id,{mode:"recurring",per:["mes","trimestre","semestre","año"][i]}])),
     PLUS_LADDER:["monthly","quarterly","semiannual","yearly","weekly"],PLUS_RECOMMENDED_PLAN:"yearly",
     PLUS_PROMO_ACTIVE:false,plusPromoCodeGet:()=>options.promo||null,plusPlanOrigPriceText:()=>"",
+    plusAmountFor:id=>({monthly:499,yearly:4999})[id]||0,
     plusEffectivePrice:id=>({monthly:"$4.99",quarterly:"$12.99",semiannual:"$24.99",yearly:"$49.99"})[id],
     plusPlanAvailable:id=>id!=="weekly",plusPlanTier:id=>({monthly:1,quarterly:2,semiannual:3,yearly:4})[id],
     plusFeatureTier:f=>f==="no_ads"?1:4,
@@ -53,6 +54,7 @@ function setup(options={}) {
   assert.equal((visitor.body.innerHTML.match(/type="radio"/g)||[]).length,4);
   assert.doesNotMatch(visitor.body.innerHTML,/value="weekly"/);
   assert.match(visitor.body.innerHTML,/value="monthly"[^>]* checked/);
+  assert.match(visitor.body.innerHTML,/17% menos que el mensual/);
   assert.match(visitor.foot.innerHTML,/\$4\.99 al mes/);
   assert.match(visitor.body.innerHTML,/Código EXAMPLE aplicado/);
   assert.match(visitor.body.innerHTML,/Analíticas[\s\S]*No incluido/);
@@ -74,7 +76,9 @@ function setup(options={}) {
   assert.match(member.body.innerHTML,/openPaymentsView\(\)/);
   assert.match(member.body.innerHTML,/Analíticas[\s\S]*No activo/);
   assert.equal(member.hidden,true);
-  assert.doesNotMatch(member.body.innerHTML,/type="radio"/);
+  assert.match(member.body.innerHTML,/Ver planes y ofertas/);
+  assert.match(member.body.innerHTML,/type="radio"/);
+  assert.doesNotMatch(member.foot.innerHTML,/Continuar al pago/);
   const cancelled=setup({status:{active:true,plan:"monthly",cancelAtPeriodEnd:true}});
   await cancelled.ctx.renderPlusView();
   assert.match(cancelled.body.innerHTML,/Los beneficios están desactivados/);
@@ -83,12 +87,18 @@ function setup(options={}) {
   await overdue.ctx.renderPlusView();
   assert.match(overdue.body.innerHTML,/Pago pendiente/);
   assert.equal(overdue.hidden,true);
-  assert.doesNotMatch(overdue.body.innerHTML,/type="radio"/);
+  assert.match(overdue.body.innerHTML,/Ver planes y ofertas/);
+  assert.doesNotMatch(overdue.foot.innerHTML,/Continuar al pago/);
+  const ended=setup({status:{active:false,status:"canceled",plan:"monthly"}});
+  await ended.ctx.renderPlusView();
+  assert.match(ended.body.innerHTML,/type="radio"/);
+  assert.match(ended.foot.innerHTML,/Continuar al pago/);
   const failed=setup({statusFailed:true});
   await failed.ctx.renderPlusView(true);
   assert.equal(failed.ctx.forced,true);
   assert.match(failed.body.innerHTML,/No pudimos comprobar tu membresía/);
-  assert.match(failed.foot.innerHTML,/renderPlusView\(true\)/);
+  assert.match(failed.body.innerHTML,/renderPlusView\(true\)/);
+  assert.match(failed.foot.innerHTML,/plusSubscribeSelected\(\)/);
   assert.match(failed.body.innerHTML,/type="radio"/);
   assert.equal(failed.hidden,false);
   failed.ctx.plusSelectPlan("yearly");
