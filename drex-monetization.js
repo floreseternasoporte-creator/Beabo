@@ -23,6 +23,11 @@
     return;
   }
   var doc = root.document;
+  var previewPath="./tools/drex-post-gifts-preview.html";
+  try{
+    var scriptUrl=doc.currentScript?.src;
+    if(scriptUrl&&new URL(scriptUrl).origin===root.location.origin)previewPath=new URL(previewPath,scriptUrl).href;
+  }catch(_){}
   var dialog, status, panel, eligibility, trigger, request, generation = 0, current, shownUid, authUnsubscribe, activating = false;
   function node(tag, cls, value) {
     var n=doc.createElement(tag); if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;
@@ -57,7 +62,7 @@
     var title=node("h2","","Monetización");title.id="dmon-title";head.append(title,close);
     var body=node("div","dmon-body"), intro=node("section","dmon-hero"), eyebrow=node("p","dmon-eyebrow","HERRAMIENTAS PARA CREADORES");
     var h=node("h3","","Regalos en tus publicaciones"), badge=node("span","dmon-badge","Modo de prueba · sin dinero real");
-    intro.append(badge,eyebrow,h,node("p","","Si tu cuenta cumple los requisitos, puedes activar los regalos y consultar lo que vas ganando."));
+    intro.append(badge,eyebrow,h,node("p","","Así funciona el reparto por cada regalo. La prueba no usa tu saldo ni tu cuenta real."));
     var split=node("div","dmon-split");
     for (var role of ["Para ti","Para Drex"]) {
       var part=node("div"), amount=node("strong","","50%"), label=node("span","",role);part.append(amount,label);split.append(part);
@@ -74,7 +79,8 @@
   function show(view) {
     current=view;eligibility.replaceChildren();panel.replaceChildren();
     var state=view.state, title="", copy="";
-    if(state==="signin"){title="Inicia sesión";copy="Consulta la monetización desde tu cuenta de Drex.";}
+    if(state==="preview"){title="Prueba los regalos en Drex";copy="Abre la demo con dos cuentas ficticias: una activa los regalos y la otra envía uno. Todavía no puedes recibir pagos en tu cuenta de Drex.";}
+    else if(state==="signin"){title="Inicia sesión";copy="Consulta la monetización desde tu cuenta de Drex.";}
     else if(state==="loading"){title="Revisando tu cuenta";copy="Consultando los requisitos de monetización.";}
     else if(state==="error"){title="No pudimos consultar tu cuenta";copy="Inténtalo de nuevo para comprobar tu estado.";}
     else if(state==="unavailable"){title="Monetización todavía no disponible";copy="Por ahora no puedes activar regalos ni recibir pagos desde aquí.";}
@@ -83,6 +89,10 @@
     else if(state==="eligible"){title="Tu cuenta es elegible";copy="Activa la prueba para recibir regalos simulados en publicaciones elegibles.";}
     else if(state==="active"){title="Regalos de prueba activados";copy="Consulta tus ganancias de prueba. No son dinero real.";}
     eligibility.append(node("h3","",title),node("p","",view.reason||copy));
+    if(state==="preview"){
+      var link=node("a","dmon-action dmon-preview-link","Abrir demostración");
+      link.href=previewPath;eligibility.append(link);
+    }
     if(state==="error")eligibility.append(action("Reintentar",loadAccount));
     if(state==="eligible")eligibility.append(action("Activar monetización",()=>{show({state:"confirm",previous:view});eligibility.querySelector(".dmon-action")?.focus()}));
     if(state==="confirm")eligibility.append(action("Confirmar activación",()=>activate(view.previous)),action("Cancelar",()=>{show(view.previous);eligibility.querySelector("button")?.focus()},"dmon-secondary"));
@@ -107,8 +117,8 @@
   async function loadAccount() {
     var a=adapter(), task=begin();
     activating=false;shownUid=task.uid;status.textContent="";
+    if(!a){show({state:"preview"});return;}
     if(!task.uid){show({state:"signin"});return;}
-    if(!a){show({state:"unavailable"});return;}
     show({state:"loading"});
     try{
       var next=normalize(await a.getAccount({signal:task.signal}),task.uid);
@@ -139,7 +149,7 @@
     attach();
     if(dialog.open)return;
     trigger=source||doc.activeElement;
-    if(typeof dialog.showModal!=="function"){if(typeof showMiniToast==="function")showMiniToast("Actualiza el navegador para abrir Monetización.");return;}
+    if(typeof dialog.showModal!=="function"){root.location.assign(previewPath);return;}
     dialog.showModal();
     loadAccount();
     try{
@@ -152,8 +162,3 @@
   };
 })(typeof window !== "undefined" ? window : globalThis);
 
-// Keep production settings unchanged unless a sandbox adapter was explicitly installed.
-if (typeof document!=="undefined") document.addEventListener("DOMContentLoaded", () => {
-  const entry = document.getElementById("drex-monetization-settings");
-  if (entry && window.DREX_POST_GIFTS_SANDBOX === true && window.DrexMonetizationAdapter) entry.hidden = false;
-}, { once: true });

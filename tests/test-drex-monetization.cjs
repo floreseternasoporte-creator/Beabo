@@ -4,7 +4,8 @@ const {normalize, money}=require('../drex-monetization.js');
 const {join}=require('node:path');
 for(const file of ['index.html','404.html']){
  const rendered=fs.readFileSync(join(__dirname,"..",file),"utf8");
- assert.match(rendered, /id="drex-monetization-settings" hidden/);
+ assert.doesNotMatch(rendered, /id="drex-monetization-settings" hidden/);
+ assert.match(rendered, /id="drex-monetization-settings"/);
  assert.match(rendered, /Monetización/);
  assert.match(rendered, /<script defer src="\.\/drex-monetization\.js"><\/script>/);
 }
@@ -24,17 +25,17 @@ class Element{
  addEventListener(event,cb){this.handlers[event]=cb}
  set textContent(v){this.own=v;this.children=[]}
  get textContent(){return this.own+this.children.map(c=>c.textContent).join(' ')}
- querySelectorAll(q){const all=this.children.flatMap(c=>[c,...c.querySelectorAll(q)]);return all.filter(x=>q==='button'?x.tag==='button':x.className===q.slice(1))}
+ querySelectorAll(q){const all=this.children.flatMap(c=>[c,...c.querySelectorAll(q)]);return all.filter(x=>q==='button'?x.tag==='button':String(x.className||'').split(/\s+/).includes(q.slice(1)))}
  querySelector(q){return this.querySelectorAll(q)[0]}
  showModal(){this.open=true}
  close(){this.open=false;this.handlers.close?.()}
  focus(){this.focused=true}
 }
-const document={body:new Element('body'),createElement:tag=>new Element(tag)};
+const document={body:new Element('body'),createElement:tag=>new Element(tag),currentScript:{src:'https://example.test/Beabo/drex-monetization.js'}};
 let authorizeCalls=0, reads=0, uid="test", watcher;
 const auth={get currentUser(){return {uid}},onAuthStateChanged(cb){watcher=cb;return()=>{watcher=null}}};
-const window={document};
-const context={window,DrexCloud:{auth:()=>auth},AbortController,Intl,Date};
+const window={document,location:{origin:'https://example.test'}};
+const context={window,DrexCloud:{auth:()=>auth},AbortController,Intl,Date,URL};
 vm.runInNewContext(fs.readFileSync('drex-monetization.js','utf8'),context);
 const click=(d,label)=>{const b=d.querySelectorAll('button').find(x=>x.textContent===label);assert(b,label);return b.handlers.click()};
 const tick=()=>new Promise(r=>setTimeout(r,0));
@@ -46,7 +47,10 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  };
  window.openDrexMonetization(trigger);
  const dia=document.body.children[0];
- assert.match(dia.textContent,/todavía no disponible/);
+ assert.match(dia.textContent,/Abrir demostración/);
+ assert.match(dia.textContent,/Todavía no puedes recibir pagos/);
+ assert.equal(dia.querySelector('.dmon-preview-link').href,'https://example.test/Beabo/tools/drex-post-gifts-preview.html');
+ assert.equal(authorizeCalls,0);
  assert.equal(reads,0);
  dia.close();
  window.DREX_POST_GIFTS_SANDBOX=true;
