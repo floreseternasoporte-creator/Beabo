@@ -1,0 +1,44 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="../"><title>Regalos Drex · Prueba</title>
+<link rel="stylesheet" href="./drex-monetization.css">
+<style>
+:root{--theme-surface:#fff;--theme-bg:#f4f5fb;--theme-text:#20244c;--theme-muted:#565d7b;--theme-border:#e0e3ef;--theme-surface-subtle:#f3f4fb;--drex-brand:#3631ac;--brand-indigo-text:#352e9f;color:var(--theme-text);font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--theme-bg)}main{width:min(100%,450px);margin:auto;padding:30px 16px 55px}
+a,button{touch-action:manipulation}button{cursor:pointer;font:inherit}h1{font-size:36px;letter-spacing:-1.6px;line-height:1.1;margin:5px 0 14px}p{line-height:1.45}
+.tag{font-size:11px;letter-spacing:.14em;color:#3831ac;font-weight:750}.note{font-size:14px;color:var(--theme-muted);margin:0 0 18px}.panel{background:white;border:1px solid var(--theme-border);border-radius:19px;padding:16px;margin:12px 0}
+.person{display:flex;align-items:center;gap:10px}.person i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:linear-gradient(#332f8b,#5b42a0);color:#fff;font-style:normal}.person small{display:block;color:var(--theme-muted)}
+.role-row{display:flex;flex-wrap:wrap;gap:8px}.role-row button,.open{border:1px solid #dce0f5;border-radius:10px;min-height:44px;padding:7px 12px;background:white;color:var(--theme-text)}
+.role-row button[aria-pressed=true],.open{color:white;background:#3631ac;border-color:#3631ac;font-weight:700}
+.postcopy{font-size:17px;margin:12px 0}.credits{font-weight:740}.status{font-size:14px;color:var(--theme-muted)}
+.preview-heading{font-size:13px;color:var(--theme-muted)}
+</style>
+<main>
+ <div class="tag">DREX · VISTA DE PRUEBA</div><h1>Regalos en los posts</h1>
+ <p class="note">Prueba con dos cuentas ficticias. Las monedas de esta demostración no se compran ni se retiran.</p>
+ <div class="role-row" aria-label="Cuenta de prueba"><button id="asCreator" type="button">Cuenta creadora</button><button id="asFan" type="button">Cuenta seguidora</button></div>
+ <section class="panel"><div class="preview-heading">Ajustes</div><p id="demo-account" class="status" aria-live="polite"></p><button class="open" id="demo-monetizacion" type="button" onclick="openDrexMonetization(this)">Monetización</button></section>
+ <article class="panel"><div class="person"><i aria-hidden="true">N</i><div><strong>Nora · cuenta ficticia</strong><small>Publicación de prueba</small></div></div><p class="postcopy">Turno nocturno, café frío y una toma que sí quedó. 🎬</p><div id="gift-demo"></div><p id="gift-balance" class="status credits" aria-live="polite"></p></article>
+</main>
+<script>window.DREX_POST_GIFTS_PREVIEW=true;window.DREX_POST_GIFTS_SANDBOX=true;</script>
+<script src="./drex-post-gifts.js"></script><script src="./drex-monetization.js"></script>
+<script type="module">
+import { createDrexPostGiftsSandbox } from "./drex-post-gifts-sandbox.mjs";
+const creator="creator_demo", fan="fan_demo", note={id:"post_demo",authorId:creator};
+const svc=createDrexPostGiftsSandbox({mode:"sandbox",accounts:[{uid:creator,eligible:true},{uid:fan,coins:1200}],posts:[{...note,public:true}]});
+let uid=creator;
+const listeners=new Set();
+window.DrexCloud={auth:()=>({currentUser:{uid},onAuthStateChanged(fn){listeners.add(fn);return()=>listeners.delete(fn)}})};
+function render(){
+ document.getElementById("asCreator").setAttribute("aria-pressed",String(uid===creator));
+ document.getElementById("asFan").setAttribute("aria-pressed",String(uid===fan));
+ const state=svc.status(creator);
+ document.getElementById("demo-account").textContent=uid!==creator?"Esta cuenta es seguidora. Cambia a la cuenta creadora para activar Monetización.":state.state==="active"?"Monetización de prueba activa.":"Activa Monetización para recibir regalos de prueba.";
+ document.getElementById("gift-demo").innerHTML=uid!==creator&&state.state==="active"?DrexPostGifts.buttonHTML(note,{uid}):"";
+ document.getElementById("gift-balance").textContent=uid===creator?(state.state==="active"?"Para enviar un regalo, cambia a la cuenta seguidora.":"Activa Monetización para habilitar el regalo."):state.state==="active"?svc.options(uid,note.id).balance+" monedas de prueba disponibles":"Esta publicación todavía no admite regalos.";
+}
+function switchAccount(next){uid=next;listeners.forEach(fn=>fn({uid}));render()}
+document.getElementById("asCreator").onclick=()=>switchAccount(creator);
+document.getElementById("asFan").onclick=()=>switchAccount(fan);
+window.DrexMonetizationAdapter={getAccount:async()=>svc.status(uid),activate:async()=>{const result=svc.activate(uid);render();return result}};
+window.DrexPostGiftsAdapter={mode:"sandbox",send:async data=>{try{const receipt=svc.send(uid,data);render();return receipt}catch(err){return {ok:false,code:err.code,sandbox:true}}}};
+render();
+</script></html>
