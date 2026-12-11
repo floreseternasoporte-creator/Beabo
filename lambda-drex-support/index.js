@@ -182,6 +182,7 @@ async function aiChat(claims, body) {
   // Sin clave o con Groq caído: el cliente responde con su base local.
   // El escalado NO depende de Groq: se devuelve igual.
   if (!GROQ_API_KEY) {
+    console.log('support ai: no GROQ_API_KEY');
     return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
   }
   try {
@@ -197,9 +198,11 @@ async function aiChat(claims, body) {
       }),
     });
     if (res.status === 429) {
+      console.log('support ai groq http 429');
       return { status: 200, body: { ok: true, reply: null, fallback: true, rateLimited: true, escalate } };
     }
     if (!res.ok) {
+      console.log('support ai groq http', res.status, String(await res.text()).slice(0, 200));
       return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
     }
     const data = await res.json().catch(() => null);
@@ -208,7 +211,8 @@ async function aiChat(claims, body) {
       return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
     }
     return { status: 200, body: { ok: true, reply, escalate, model: GROQ_MODEL } };
-  } catch (_) {
+  } catch (e) {
+    console.log('support ai groq error', String((e && e.message) || e).slice(0, 200));
     return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
   }
 }
