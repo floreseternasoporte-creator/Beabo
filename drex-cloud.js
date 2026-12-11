@@ -5677,7 +5677,8 @@ function withCredRetry(opFn) {
         subject: String(subject || '').slice(0, 120),
         message: String(message || '').slice(0, 4000),
         category: String(meta.category || 'other').slice(0, 40),
-        priority: !!meta.priority
+        priority: !!meta.priority,
+        source: String(meta.source || 'app').slice(0, 20)
       }).then(function (d) { var t = d.ticket || {}; t.emailSent = !!d.emailSent; return t; });
     },
     listMyTickets: function () {
@@ -5689,6 +5690,20 @@ function withCredRetry(opFn) {
     },
     closeMyTicket: function (ticketId) {
       return supportCall('/support/cases/close', { ticketId: ticketId }).then(function (d) { return d.ticket; });
+    },
+    // Asistente de IA "Baro": el cliente nunca llama a Groq directo; la
+    // clave vive solo en la Lambda drex-support. Devuelve
+    // {reply, escalate, fallback, rateLimited}. Si la Lambda aún no tiene
+    // GROQ_API_KEY o Groq falla, reply es null y el cliente responde con
+    // su base local; el escalado a un agente sigue funcionando.
+    aiChat: function (messages, lang) {
+      var clean = (Array.isArray(messages) ? messages : []).filter(function (m) {
+        return m && m.role === 'user' && typeof m.content === 'string';
+      }).slice(-12).map(function (m) {
+        return { role: 'user', content: String(m.content).slice(0, 2000) };
+      });
+      return supportCall('/support/ai/chat', { messages: clean, lang: String(lang || 'es').slice(0, 5) })
+        .then(function (d) { return d || {}; });
     },
     isOwner: function () {
       var u = supportUser();

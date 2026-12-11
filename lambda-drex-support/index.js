@@ -8,9 +8,15 @@
 //   POST /support/admin/list     {idToken}                 (solo dueño)
 //   POST /support/admin/reply    {idToken, ticketId, message} (solo dueño)
 //   POST /support/admin/status   {idToken, ticketId, status}  (solo dueño)
+// Asistente de IA "Baro" (Groq, lado servidor; la clave NUNCA va al cliente):
+//   POST /support/ai/chat        {idToken, messages:[{role:'user',content}], lang}
+//     → {ok, reply, escalate, model} o {ok, reply:null, fallback:true, ...}
+//     cuando no hay clave Groq o Groq falla / se limita (429): el cliente
+//     responde con su base local de respuestas y el escalado sigue
+//     funcionando (el ticket se crea con la Lambda ya desplegada).
 // Avisos por correo (SES):
 //   POST /support-notify         {idToken, kind:'report', reference}
-//   GET  /health
+//   GET  /health                 → {ok, groq, model}
 //
 // El cliente nunca toca la tabla: todo pasa por aquí con el ID token de
 // Cognito validado (JWKS). Al crear un caso se envía confirmación al
@@ -27,6 +33,14 @@ const CLIENT_ID = process.env.COGNITO_CLIENT_ID || '';
 const FROM = process.env.SUPPORT_FROM || '';
 const INBOX = process.env.SUPPORT_INBOX || '';
 const SUPPORT_TABLE = process.env.SUPPORT_TABLE || 'drex-support-tickets';
+
+// Groq para el asistente Baro. Misma clave gratuita que la Lambda
+// drex-moderation (GROQ_API_KEY); modelo gratuito vigente
+// openai/gpt-oss-120b (llama-3.3-70b-versatile fue retirado del tier
+// gratuito de Groq). Sin clave, el chat usa la base local del cliente.
+const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const ses = new SESv2Client({ region: 'us-east-1' });
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' }));
@@ -128,6 +142,77 @@ async function getTicket(ticketId) {
   return r.Item || null;
 }
 
+// --- Asistente de IA "Baro" (Groq) -------------------------------------
+// Detecta si el usuario pide hablar con una persona / que lo transfieran.
+// El cliente hace la misma detección como respaldo; si cualquiera de los
+// dos lo detecta, se abre un caso con el equipo (ver cliente).
+function aiWantsAgent(text) {
+  const t = String(text || '').toLowerCase();
+  return /(agente|humano|persona real|una persona|hablar con (un|una|el|la) |transfi[eé]reme|con[eé]ctame|p[aá]same con|quiero hablar|soporte humano|atenci[oó]n humana|human agent|real person|talk to (a |an |the )?(human|agent|person)|transfer me|connect me)/.test(t);
+}
+
+function aiSystemPrompt(lang) {
+  const l = String(lang || 'es').toLowerCase().slice(0, 2);
+  const langName = l === 'en' ? 'English' : l === 'zh' ? 'Chinese' : 'Spanish';
+  return 'You are Baro, the support assistant of Drex, a social app by Vega Platforms. '
+    + 'Answer in ' + langName + ' (default Spanish). Be concise, friendly and practical, '
+    + 'with short numbered steps when the user must do something in the app. '
+    + 'You can help with: account and login, password reset, Drex+ and payments, '
+    + 'posts and videos, messages, notifications, privacy and security, and '
+    + 'identity verification. Never ask for passwords, verification codes, card '
+    + 'numbers or any secret. Never claim you can see the user\'s account, posts '
+    + 'or private data. Never invent links, phone numbers, prices or dates. '
+    + 'If you do not know the answer, say so briefly and offer to connect the '
+    + 'user with the Drex team. If the user asks for a human agent, a transfer, '
+    + 'or to speak to a person, answer in one short sentence that you will '
+    + 'connect them with the team. Keep every reply under 120 words.';
+}
+
+async function aiChat(claims, body) {
+  const raw = Array.isArray(body.messages) ? body.messages : [];
+  const messages = raw
+    .filter((m) => m && m.role === 'user' && typeof m.content === 'string')
+    .slice(-12)
+    .map((m) => ({ role: 'user', content: m.content.slice(0, 2000).trim() }))
+    .filter((m) => m.content.length > 0);
+  if (!messages.length) return { status: 400, body: { error: 'invalid_request' } };
+  const lastText = messages[messages.length - 1].content;
+  const escalate = aiWantsAgent(lastText);
+  const lang = String(body.lang || 'es').slice(0, 5);
+  // Sin clave o con Groq caído: el cliente responde con su base local.
+  // El escalado NO depende de Groq: se devuelve igual.
+  if (!GROQ_API_KEY) {
+    return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
+  }
+  try {
+    const res = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        temperature: 0.3,
+        max_tokens: 500,
+        messages: [{ role: 'system', content: aiSystemPrompt(lang) }]
+          .concat(messages.map((m) => ({ role: 'user', content: m.content }))),
+      }),
+    });
+    if (res.status === 429) {
+      return { status: 200, body: { ok: true, reply: null, fallback: true, rateLimited: true, escalate } };
+    }
+    if (!res.ok) {
+      return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
+    }
+    const data = await res.json().catch(() => null);
+    const reply = String((data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim().slice(0, 2000);
+    if (!reply) {
+      return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
+    }
+    return { status: 200, body: { ok: true, reply, escalate, model: GROQ_MODEL } };
+  } catch (_) {
+    return { status: 200, body: { ok: true, reply: null, fallback: true, escalate } };
+  }
+}
+
 async function createCase(claims, body) {
   const message = cleanText(body.message, 4000).trim();
   if (message.length < 10) return { status: 400, body: { error: 'message_too_short' } };
@@ -139,6 +224,7 @@ async function createCase(claims, body) {
     subject: cleanText(body.subject, 120).trim() || 'Soporte',
     category: cleanText(body.category, 40) || 'other',
     priority: !!body.priority,
+    source: cleanText(body.source, 20) || 'app',
     messages: [{ from: 'user', text: message, at: now }],
     status: 'received',
     createdAt: now,
@@ -270,7 +356,7 @@ exports.handler = async (event) => {
   const method = (event.requestContext && event.requestContext.http && event.requestContext.http.method) || '';
   const path = (event.requestContext && event.requestContext.http && event.requestContext.http.path) || event.rawPath || '';
   if (method === 'OPTIONS') return resp(204, {}, origin);
-  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true }, origin);
+  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true, groq: !!GROQ_API_KEY, model: GROQ_MODEL }, origin);
   if (method !== 'POST') return resp(404, { error: 'not_found' }, origin);
 
   let body;
@@ -298,6 +384,7 @@ exports.handler = async (event) => {
     else if (path.endsWith('/support/admin/list')) out = await adminList(claims);
     else if (path.endsWith('/support/admin/reply')) out = await adminReply(claims, body);
     else if (path.endsWith('/support/admin/status')) out = await adminStatus(claims, body);
+    else if (path.endsWith('/support/ai/chat')) out = await aiChat(claims, body);
     else if (path.endsWith('/support-notify')) out = await reportNotify(claims, body);
     else return resp(404, { error: 'not_found' }, origin);
     return resp(out.status, out.body, origin);
