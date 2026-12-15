@@ -1,0 +1,115 @@
+name: Drex interfaz móvil 1.5.33
+on:
+  push:
+    branches: [drex-interfaz-estilo-x-v1533]
+permissions:
+  contents: write
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Mejorar interfaz y publicar versión
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a898e5147ba1ca213f519ec8857cc1d169024a3f
+          python3 - <<'PY'
+          import pathlib, re, json, datetime
+          p=pathlib.Path
+          h=p('index.html').read_text()
+          assert h==p('404.html').read_text()
+          def once(old,new):
+              global h
+              assert h.count(old)==1, old
+              h=h.replace(old,new,1)
+          # Put the feed filters above the creators without removing the carousel.
+          pattern=r'(      <div id="drex-top-creators"[\s\S]*?\n      </div>)(\s*)(      <div id="drex-sort-bar">[\s\S]*?\n      </div>)'
+          m=list(re.finditer(pattern,h))
+          assert len(m)==1
+          once(m[0].group(),m[0].group(3)+m[0].group(2)+m[0].group(1))
+          # Preserve the current feed and avoid redundant initial loads or toast overlays.
+          once('window.closeOverlaysForTabSwitch();initFeedTabsIndicator();','window.closeOverlaysForTabSwitch();')
+          once('}catch(_){}loadNotes(false);try{loadFeaturedArtists()}','}catch(_){}loadNotes(false,typeof currentFeedTab==="string"?currentFeedTab:"foryou");try{loadFeaturedArtists()}')
+          for msg in ('Mostrando lo mejor para ti','Mostrando destacados','Mostrando tu gente'):
+              once(';showToast(appT("'+msg+'"))','')
+          # Notifications opened from the mobile bottom bar remain a tab, not an overlay.
+          once('onclick="openNotifications()" aria-label="Notificaciones" id="nav-btn-notifications"','onclick="openNotifications(true)" aria-label="Notificaciones" id="nav-btn-notifications"')
+          once('function openNotifications(){','function openNotifications(fromBottomNav){')
+          once('modal.classList.remove("hidden");if(typeof window._pushOverlayBackGuard==="function")window._pushOverlayBackGuard();setBottomNavVisibility(false);_mentionsLoaded=false;', 'modal.classList.remove("hidden");const asTab=fromBottomNav===true&&window.matchMedia("(max-width:1023px)").matches&&!document.getElementById("main-app")?.classList.contains("hidden");modal.classList.toggle("drex-notifications-tab",asTab);if(typeof window._pushOverlayBackGuard==="function")window._pushOverlayBackGuard();setBottomNavVisibility(asTab);if(asTab){document.getElementById("bottom-nav")?.classList.remove("hide");window.setActiveNavTab?.(4)}_mentionsLoaded=false;')
+          once('if(isOverlayVisible(document.getElementById(id))){anyOpen=true;break}', 'const el=document.getElementById(id);if(id==="notifications-modal"&&el?.classList.contains("drex-notifications-tab"))continue;if(isOverlayVisible(el)){anyOpen=true;break}')
+          once('function closeNotifications(){const modal=document.getElementById("notifications-modal");if(modal)modal.classList.add("hidden");setBottomNavVisibility(true);', 'function closeNotifications(){const modal=document.getElementById("notifications-modal");const wasTab=modal?.classList.contains("drex-notifications-tab");if(modal){modal.classList.add("hidden");modal.classList.remove("drex-notifications-tab")}if(wasTab)window.setActiveNavTab?.(0);setBottomNavVisibility(true);')
+          once('closeIfOpen("comments-view",()=>closeCommentsView());','closeIfOpen("notifications-modal",()=>closeNotifications());closeIfOpen("comments-view",()=>closeCommentsView());')
+          for name in ('openSearchView','openProfile'):
+              once('function '+name+'(){','function '+name+'(){if(document.getElementById("notifications-modal")?.classList.contains("drex-notifications-tab"))closeNotifications();')
+          # Clear old selected styling and expose selection to assistive technology.
+          once('document.getElementById(id)?.classList.remove("nav-active")','const el=document.getElementById(id);el?.classList.remove("nav-active");el?.removeAttribute("aria-current")')
+          once('activeBtn.classList.add("nav-active");if(indicator)','activeBtn.classList.add("nav-active");activeBtn.setAttribute("aria-current","page");if(indicator)')
+          css="""<style id="drex-x-inspired-mobile-v1533">
+          /* Neutral navigation; retain Drex identity and all existing actions. */
+          @media(max-width:1023px){
+            html body #bottom-nav{left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;border-radius:0!important;border:0!important;border-top:1px solid var(--theme-border)!important;background:var(--theme-surface)!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding-bottom:env(safe-area-inset-bottom,0px)}
+            #bottom-nav-track{height:54px!important;padding-inline:6px}
+            #bottom-nav .nav-btn{min-height:48px;min-width:44px;color:var(--theme-muted)!important}
+            html body #bottom-nav .nav-btn.nav-active{color:var(--theme-text)!important}
+            html body #bottom-nav .nav-btn.nav-active svg{stroke:currentColor;stroke-width:2.3}
+            html body #bottom-nav #header-profile-image{border-color:transparent}
+            html body #bottom-nav .nav-btn.nav-active #header-profile-image{border-color:var(--theme-text)}
+            #nav-active-indicator{display:none!important}
+            #bottom-nav #unread-notifications-count,#bottom-nav #chat-unread-badge{background:#1676bc!important;color:#fff!important;font-size:10px;font-weight:700;pointer-events:none}
+            #notifications-modal.drex-notifications-tab{bottom:calc(54px + env(safe-area-inset-bottom,0px))!important}
+            #notifications-modal.drex-notifications-tab > div:first-child{background:var(--theme-surface)!important;backdrop-filter:none!important}
+            #notifications-modal .notif-tab-btn[aria-selected="true"]{border-bottom-color:#1676bc!important}
+            #notifications-modal .notif-tab-btn[aria-selected="false"]{border-bottom-color:transparent!important}
+            #notifications-modal .notif-tab-btn{min-height:48px}
+          }
+          #douyin-feed-tabs{padding-inline:0}
+          #douyin-feed-tabs > .flex{gap:0;padding:0;align-items:stretch}
+          html body #douyin-feed-tabs .feed-tab-btn.drex-sort-tab{flex:1 0 auto;min-height:48px;justify-content:center;padding:0 12px;border:0;border-radius:0;box-shadow:none;background:transparent}
+          html body #douyin-feed-tabs .feed-tab-btn.drex-sort-tab span{font-size:14px;font-weight:500!important;color:var(--theme-muted)!important}
+          html body #douyin-feed-tabs .feed-tab-btn.drex-sort-tab.active span{font-weight:700!important;color:var(--theme-text)!important}
+          #douyin-feed-tabs .feed-tab-btn.drex-sort-tab.active::after{content:"";position:absolute;height:3px;bottom:0;left:25%;right:25%;border-radius:3px;background:#1676bc}
+          #douyin-feed-tabs .feed-tab-btn.drex-sort-tab:focus-visible,#bottom-nav .nav-btn:focus-visible{outline:2px solid #1676bc;outline-offset:-3px}
+          #notes-feed .drex-post{border-bottom-color:var(--theme-border);padding-top:13px;padding-bottom:13px}
+          </style>"""
+          once('</body>',css+'\n</body>')
+          version=json.loads(p('version.json').read_text())
+          assert version['version']=='1.5.32'
+          build=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          once('window.DREX_BUILD="'+version['build']+'"','window.DREX_BUILD="'+build+'"')
+          version.update(build=build,minBuild=build,version='1.5.33')
+          p('index.html').write_text(h)
+          p('404.html').write_text(h)
+          p('version.json').write_text(json.dumps(version,indent=2)+'\n')
+          sw=p('sw.js').read_text()
+          assert sw.count("const DREX_SW_VERSION = 'drex-v240';")==1
+          p('sw.js').write_text(sw.replace("const DREX_SW_VERSION = 'drex-v240';","const DREX_SW_VERSION = 'drex-v241';"))
+          assert h.index('id="drex-sort-bar"')<h.index('id="drex-top-creators"')
+          assert h.count('id="unread-notifications-count"')==1
+          PY
+          node --check sw.js
+          node tests/test-00-pwa-update-version.js
+          python3 - <<'PY'
+          import pathlib,re,subprocess,tempfile
+          h=pathlib.Path('index.html').read_text()
+          with tempfile.TemporaryDirectory() as d:
+              for i,m in enumerate(re.finditer(r'<script\b([^>]*)>([\s\S]*?)</script\s*>',h,re.I)):
+                  a,code=m.groups()
+                  if re.search(r'\bsrc\s*=',a,re.I) or not code.strip(): continue
+                  if re.search(r'\btype\s*=\s*["\x27](?:application/(?:ld\+json|json)|importmap)["\x27]',a,re.I): continue
+                  f=pathlib.Path(d)/('script-%d.js'%i)
+                  f.write_text(code)
+                  result=subprocess.run(['node','--check',str(f)],capture_output=True,text=True)
+                  if result.returncode:
+                      print('Script',i,result.stderr[-1500:])
+                      raise SystemExit(1)
+          PY
+          git diff --check
+          git config user.name "Drex update"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html 404.html sw.js version.json
+          git commit -m "Drex 1.5.33: navegación y feed minimalistas"
+          git push origin HEAD:main
