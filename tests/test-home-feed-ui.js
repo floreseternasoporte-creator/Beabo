@@ -7,7 +7,22 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const home = html.slice(html.indexOf('<section id="home-community-feed"'), html.indexOf('</section>', html.indexOf('<section id="home-community-feed"')));
 assert.deepEqual([...home.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]), ['foryou', 'following', 'popular']);
 assert.match(home, /data-tab="foryou"[^>]+aria-selected="true"/);
-assert.match(home, /class="drex-home-compose" onclick="openNoteCreation\(\)"/);
+assert.doesNotMatch(home, /drex-home-compose|Nueva publicación/);
+const top = html.slice(html.indexOf('<div id="top-nav"'), html.indexOf('<div id="side-panel-overlay"'));
+const createClick = top.match(/id="drex-header-create" onclick="([^"]+)" aria-label="Crear" aria-controls="creator-hub-view"/);
+assert.ok(createClick && createClick.index < top.indexOf('onclick="openNotifications()"'));
+const nav = html.slice(html.indexOf('<div id="bottom-nav"'), html.indexOf('<nav id="desktop-sidebar"'));
+const tabs = [...nav.matchAll(/id="([^"]+)" data-nav-index="(\d+)"/g)].map(([,id,n]) => [id,Number(n)]);
+assert.deepEqual(tabs, [['nav-btn-0',0], ['nav-btn-buscar',1], ['nav-btn-2',2], ['nav-btn-perfil',3]]);
+assert.doesNotMatch(nav, /openCreatorHub|nav-create/);
+assert.match(html, /setActiveNavTab\(2\);loadChatInboxHeader\(\)/);
+let launches = 0;
+vm.runInNewContext(createClick[1], {openCreatorHub: () => launches++});
+assert.equal(launches,1, 'El botón superior abre el menú de creación existente.');
+const createCss = html.match(/#drex-header-create\{([^}]*)}/)[1];
+assert.match(createCss, /width:44px;height:44px/);
+assert.match(createCss, /color:#1c2b4a;background:transparent/);
+assert.match(html, /body\.theme-dark #drex-header-create\{color:var\(--theme-text\)\}/);
 assert.match(home, /id="drex-snap-tray"/);
 assert.match(home, /id="feed-new-posts-pill"/);
 const empty = html.slice(html.indexOf('function snfFeedEmptyHTML('), html.indexOf('function snfFeedSkeletonHTML('));
@@ -18,11 +33,11 @@ const render = vm.runInNewContext(empty + '\nsnfFeedEmptyHTML', {
 assert.match(render('following'), /onclick="openSearchView\(\)">Buscar personas<\/button>/);
 assert.doesNotMatch(render('following'), /openNoteCreation/);
 for (const mode of ['foryou', 'popular']) {
-  assert.match(render(mode), /onclick="openNoteCreation\(\)">Crear publicación<\/button>/);
+  assert.doesNotMatch(render(mode), /openNoteCreation|Crear publicación/);
   assert.doesNotMatch(render(mode), /openSearchView/);
 }
 assert.equal(fs.readFileSync(path.join(root, '404.html'), 'utf8'), html);
-console.log('OK: Inicio conserva sus pestañas y abre el editor o la búsqueda según el estado.');
+console.log('OK: Crear está junto a Notificaciones, la navegación tiene cuatro pestañas y el feed no duplica Crear.');
 
 const errorStart = html.indexOf('function snfFeedErrorHTML(');
 const errorEnd = html.indexOf('function snfFeedEmptyHTML(', errorStart);
