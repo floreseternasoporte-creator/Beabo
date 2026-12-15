@@ -1,0 +1,52 @@
+name: Temporary neutral tab HTML patch
+on:
+  push:
+    branches: [fix/neutral-tab-indicators]
+    paths: ['.github/workflows/neutral-tabs-temp.yml']
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and validate both HTML files
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, datetime
+          old = json.loads(Path('version.json').read_text())
+          previous = datetime.datetime.fromisoformat(old['build'].replace('Z','+00:00'))
+          now = max(datetime.datetime.now(datetime.timezone.utc), previous + datetime.timedelta(seconds=1))
+          build = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+          assert Path('index.html').read_bytes() == Path('404.html').read_bytes()
+          s = Path('index.html').read_text()
+          edits = [
+            ('#notifications-modal .notif-tab-btn[aria-selected="true"]{border-bottom-color:#1676bc!important}', '#notifications-modal .notif-tab-btn[aria-selected="true"]{border-bottom-color:var(--drex-tab-indicator)!important}'),
+            ('border-radius:3px;background:#1676bc}', 'border-radius:3px;background:var(--drex-tab-indicator)}'),
+            ('outline:2px solid #1676bc;outline-offset:-3px', 'outline:2px solid var(--drex-tab-indicator);outline-offset:-3px'),
+            ('/* Neutral navigation; retain Drex identity and all existing actions. */', '/* Neutral navigation; retain Drex identity and all existing actions. */\n:root{--drex-tab-indicator:#24324c}\nbody.theme-dark{--drex-tab-indicator:#b6c0d1}\n#notifications-modal .notif-tab-btn[aria-selected="true"]{border-bottom-color:var(--drex-tab-indicator)!important}\n#notifications-modal .notif-tab-btn[aria-selected="false"]{border-bottom-color:transparent!important}'),
+            ('window.DREX_BUILD="'+old['build']+'"', 'window.DREX_BUILD="'+build+'"')
+          ]
+          for a,b in edits:
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          for p in ('index.html','404.html'):
+              Path(p).write_text(s)
+          assert Path('index.html').read_bytes()==Path('404.html').read_bytes()
+          assert 'border-bottom-color:#1676bc!important' not in s
+          sw=Path('sw.js')
+          v=sw.read_text()
+          assert v.count("const DREX_SW_VERSION = 'drex-v243';")==1
+          sw.write_text(v.replace("const DREX_SW_VERSION = 'drex-v243';","const DREX_SW_VERSION = 'drex-v244';"))
+          old.update(build=build,minBuild=build,version='1.5.35')
+          Path('version.json').write_text(json.dumps(old,indent=2)+'\n')
+          PY
+          node --check sw.js
+          git diff --check
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add index.html 404.html sw.js version.json
+          git commit -m "Drex 1.5.35: indicadores de pestañas gris azulado"
+          git push origin HEAD:fix/neutral-tab-indicators
