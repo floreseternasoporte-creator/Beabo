@@ -1,0 +1,64 @@
+name: Actualizar HTML de notificaciones (una vez)
+on:
+  push:
+    branches: [actualizar-html-notificaciones]
+permissions:
+  contents: write
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Aplicar cambio en HTML y sincronizar versión
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 23d03f525b995118c3af3a5d616b7a347e1af3ff
+          python3 - <<'PY'
+          import pathlib, re, json, datetime
+          p=pathlib.Path
+          html=p('index.html').read_text()
+          assert html==p('404.html').read_text()
+          pattern=r'      <button type="button" onclick="openNotifications\(\)" aria-label="Notificaciones"[\s\S]*?</button>'
+          matches=list(re.finditer(pattern,html))
+          assert len(matches)==1
+          bell=matches[0].group()
+          moved=re.sub(r'class="tap44 relative w-10 h-10[^"]*"', 'id="nav-btn-notifications" data-nav-index="4" aria-controls="notifications-modal" class="nav-btn flex-1 p-2 flex items-center justify-center text-gray-400 transition-all duration-300 active:opacity-80 relative"', bell, count=1)
+          moved=moved.replace('<svg class="w-6 h-6"','<span class="relative inline-flex"><svg class="w-6 h-6"',1).replace('stroke-width="2"','stroke-width="1.75"',1).replace('</button>','</span></button>',1).replace('-top-0.5 -right-0.5','-top-1 -right-1')
+          def once(src, old, new):
+              assert src.count(old)==1, old
+              return src.replace(old,new,1)
+          html=once(html,bell,'')
+          anchor='      <button type="button" id="nav-btn-2"'
+          html=once(html,anchor,moved+'\n'+anchor)
+          html=once(html,'const NAV_IDS=["nav-btn-0","nav-btn-buscar","nav-btn-2","nav-btn-perfil"]','const NAV_IDS=["nav-btn-0","nav-btn-buscar","nav-btn-2","nav-btn-perfil","nav-btn-notifications"]')
+          html=once(html,'indicator.style.left=index*btnWidth+"%"','indicator.style.left=([0,1,3,4,2][index])*btnWidth+"%"')
+          version=json.loads(p('version.json').read_text())
+          build=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          html=once(html,'window.DREX_BUILD="'+version['build']+'"','window.DREX_BUILD="'+build+'"')
+          version.update(build=build,minBuild=build,version='1.5.32')
+          p('index.html').write_text(html)
+          p('404.html').write_text(html)
+          p('version.json').write_text(json.dumps(version,indent=2)+'\n')
+          sw=p('sw.js').read_text()
+          p('sw.js').write_text(once(sw,"const DREX_SW_VERSION = 'drex-v239';","const DREX_SW_VERSION = 'drex-v240';"))
+          js=p('drex-profile-tabs.js').read_text()
+          mark='\n/* Drex · navegación móvil: Notificaciones junto a Buscar y Chat. */'
+          assert js.count(mark)==1
+          p('drex-profile-tabs.js').write_text(js.split(mark,1)[0])
+          assert html.count('id="unread-notifications-count"')==1
+          assert html.count('id="nav-btn-notifications"')==1
+          assert html.index('id="bottom-nav-track"')<html.index('id="nav-btn-notifications"')<html.index('id="nav-btn-2"')
+          PY
+          node --check drex-profile-tabs.js
+          node --check sw.js
+          node tests/test-00-pwa-update-version.js
+          git diff --check
+          git config user.name "Drex update"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html 404.html drex-profile-tabs.js sw.js version.json
+          git commit -m "Drex 1.5.32: Notificaciones en HTML y actualización PWA"
+          git push origin HEAD:main
