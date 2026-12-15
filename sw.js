@@ -63,13 +63,15 @@ self.addEventListener('activate', event => {
 // timeout se sirve la copia en caché y la app arranca en <timeout> en vez de
 // quedarse esperando a la red. `var` (no const) para poder afinarlo en tests.
 var DREX_NETWORK_TIMEOUT_MS = 10000;
-function fetchWithTimeout(req, ms) {
+function fetchWithTimeout(req, ms, fresh) {
   ms = ms || DREX_NETWORK_TIMEOUT_MS;
   var abort = null;
   try { abort = new AbortController(); } catch (_) { /* SW antiguos */ }
   var fetchP;
   try {
-    fetchP = abort ? fetch(req, { signal: abort.signal }) : fetch(req);
+    const options = abort ? { signal: abort.signal } : {};
+    if (fresh) options.cache = 'reload';
+    fetchP = fetch(req, options);
   } catch (e) {
     fetchP = Promise.reject(e);
   }
@@ -105,7 +107,7 @@ function staleWhileRevalidate(req, cacheKey) {
 
 function networkFirst(req, cacheKey) {
   const isNavigate = req.mode === 'navigate';
-  return fetchWithTimeout(req)
+  return fetchWithTimeout(req, undefined, true)
     .then(res => {
       if (res && res.ok) {
         const copy = res.clone();
@@ -194,17 +196,18 @@ self.addEventListener('fetch', event => {
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     // When the update banner reloads with a release marker, wait for the
     // fresh HTML rather than falling straight back to the stale navigation.
-    event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));
+    event.respondWith(networkFirst(req, req));
     return;
   }
 
-  // JavaScript de la plataforma: caché inmediata con refresco en segundo plano. El SW anterior (drex-v1) usaba
+  // JavaScript propio: red primero para aplicar cambios junto al HTML; los scripts externos conservan su estrategia. El SW anterior (drex-v1) usaba
   // cache-first para TODO y congelaba drex-cloud.js en la primera versión
   // descargada: los arreglos de la plataforma nunca llegaban a la PWA
   // instalada. El cambio de versión invalida esa caché vieja.
   try {
     if (new URL(req.url).pathname.endsWith('.js')) {
-      event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));
+      const sameOrigin = new URL(req.url).origin === self.location.origin;
+      event.respondWith(sameOrigin ? networkFirst(req, req) : staleWhileRevalidate(req, req));
       return;
     }
   } catch (e) { /* sigue al fallback de estáticos */ }
