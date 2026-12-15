@@ -6,7 +6,7 @@
    dominio (404) y cache.addAll() fallaba EN BLOQUE: la instalación nunca
    completaba, skipWaiting jamás corría y la PWA instalada quedaba congelada
    en la versión vieja. */
-const DREX_SW_VERSION = 'drex-v237';
+const DREX_SW_VERSION = 'drex-v238';
 const DREX_STATIC_ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ self.addEventListener('install', event => {
         // Cada recurso se guarda por separado: si uno falla (404, sin red),
         // los demás igual quedan en caché. cache.addAll() rechazaba TODO por
         // un solo fallo y dejaba la instalación a medias.
-        Promise.all(DREX_STATIC_ASSETS.map(url => cache.add(url).catch(() => {})))
+        Promise.all(DREX_STATIC_ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
       )
       .catch(() => {})
       // skipWaiting SIEMPRE, aunque el precache falle: lo importante es que
