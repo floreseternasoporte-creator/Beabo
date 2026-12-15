@@ -1,0 +1,59 @@
+name: Repair Drex HTML release
+on:
+  push:
+    branches: ['fix/drex-2026-html-release']
+    paths: ['.github/workflows/drex-html-repair-once.yml']
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply scoped patch and validate
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          build = '2026-12-15T22:15:00Z'
+          def patch(s, a, b):
+              assert s.count(a) == 1, a
+              return s.replace(a, b, 1)
+          a = Path('index.html').read_bytes().decode('utf-8')
+          b = Path('404.html').read_bytes().decode('utf-8')
+          assert a == b
+          a = patch(a, 'var YEAR=2026;\nvar SEASON_END', 'var DREX_RECAP_2026_ENABLED=false;\nif(!DREX_RECAP_2026_ENABLED)return;\nvar YEAR=2026;\nvar SEASON_END')
+          a = patch(a, 'id="dw-audio" src="wrapped-music-old.mp3" preload="auto"', 'id="dw-audio" src="wrapped-music-old.mp3" preload="none"')
+          a = patch(a, 'window.DREX_BUILD="2026-12-15T22:04:08Z"', 'window.DREX_BUILD="'+build+'"')
+          for path in ('index.html','404.html'):
+              Path(path).write_bytes(a.encode('utf-8'))
+          p = Path('drex-profile-tabs.js')
+          s = p.read_text()
+          marker = '\n// Tu 2026 en Drex — desactivado temporalmente, sin borrar su código ni datos.'
+          assert s.count(marker) == 1
+          p.write_text(s.split(marker)[0].rstrip()+'\n')
+          p = Path('sw.js')
+          s = p.read_text()
+          s = patch(s, "const DREX_SW_VERSION = 'drex-v242';", "const DREX_SW_VERSION = 'drex-v243';")
+          s = patch(s, 'event.respondWith(refreshingRelease ? networkFirst(req, req) : staleWhileRevalidate(req, req));', 'event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));')
+          s = patch(s, '    const refreshingRelease = new URL(req.url).searchParams.has(\'drexv\');\n', '')
+          s = patch(s, 'event.respondWith(staleWhileRevalidate(req, req));', 'event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));')
+          p.write_text(s)
+          p = Path('version.json')
+          d = json.loads(p.read_text())
+          d.update(build=build,minBuild=build,version='1.5.34')
+          p.write_text(json.dumps(d,indent=2)+'\n')
+          assert Path('index.html').read_bytes() == Path('404.html').read_bytes()
+          PY
+          node --check sw.js
+          node --check drex-profile-tabs.js
+          git diff --check
+          git diff --stat
+      - name: Commit patch to repair branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html 404.html drex-profile-tabs.js sw.js version.json
+          git commit -m 'Drex 1.5.34: desactivar 2026 en HTML y corregir actualización PWA'
+          git push origin HEAD:fix/drex-2026-html-release
