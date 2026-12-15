@@ -6,7 +6,7 @@
    dominio (404) y cache.addAll() fallaba EN BLOQUE: la instalación nunca
    completaba, skipWaiting jamás corría y la PWA instalada quedaba congelada
    en la versión vieja. */
-const DREX_SW_VERSION = 'drex-v242';
+const DREX_SW_VERSION = 'drex-v243';
 const DREX_STATIC_ASSETS = [
   './',
   './index.html',
@@ -194,8 +194,7 @@ self.addEventListener('fetch', event => {
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     // When the update banner reloads with a release marker, wait for the
     // fresh HTML rather than falling straight back to the stale navigation.
-    const refreshingRelease = new URL(req.url).searchParams.has('drexv');
-    event.respondWith(refreshingRelease ? networkFirst(req, req) : staleWhileRevalidate(req, req));
+    event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));
     return;
   }
 
@@ -205,7 +204,7 @@ self.addEventListener('fetch', event => {
   // instalada. El cambio de versión invalida esa caché vieja.
   try {
     if (new URL(req.url).pathname.endsWith('.js')) {
-      event.respondWith(staleWhileRevalidate(req, req));
+      event.respondWith(networkFirst(new Request(req, {cache: "reload"}), req));
       return;
     }
   } catch (e) { /* sigue al fallback de estáticos */ }

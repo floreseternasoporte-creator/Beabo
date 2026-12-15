@@ -72,26 +72,3 @@
     syncSelection();
   });
 })();
-
-// Tu 2026 en Drex — desactivado temporalmente, sin borrar su código ni datos.
-(() => {
-  'use strict';
-  const DREX_RECAP_2026_ENABLED = false;
-  if (DREX_RECAP_2026_ENABLED) return;
-  const style = document.createElement('style');
-  style.id = 'drex-recap-2026-disabled';
-  style.textContent = '.dw-chip, #dw-root { display: none !important; }';
-  document.head.appendChild(style);
-  const root = document.getElementById('dw-root');
-  if (root) {
-    const audio = root.querySelector('#dw-audio');
-    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
-    root.remove();
-  }
-  document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.dw-chip')) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  }, true);
-})();
