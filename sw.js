@@ -6,7 +6,7 @@
    dominio (404) y cache.addAll() fallaba EN BLOQUE: la instalación nunca
    completaba, skipWaiting jamás corría y la PWA instalada quedaba congelada
    en la versión vieja. */
-const DREX_SW_VERSION = 'drex-v256';
+const DREX_SW_VERSION = 'drex-v257';
 const DREX_STATIC_ASSETS = [
   './',
   './index.html',
