@@ -7,13 +7,21 @@ const { __internals: I3 } = require(path.join(__dirname, '..', 'drex-cloud.v3.js
 
 const TABLE = I.AWS_CONFIG.tableName;
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const writeStart = html.indexOf('function writeVideoChunksToDb(');
+const writeStart = html.indexOf('function _videoChunkBytes(');
 const writeEnd = html.indexOf('function writeNoteImagesToDb(', writeStart);
-assert(writeStart >= 0 && writeEnd > writeStart, 'No se encontró writeVideoChunksToDb');
-const writeVideoChunksToDb = new Function(
-  'DrexCloud',
-  `${html.slice(writeStart, writeEnd)}; return writeVideoChunksToDb;`
-)({ database: () => ({ ref: (p) => new I.Ref(I.splitPath(p)) }) });
+assert(writeStart >= 0 && writeEnd > writeStart, 'No se encontró writeVideoBlobToDb');
+class FakeFileReader {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then((buf) => {
+      this.result = `data:${blob.type || 'application/octet-stream'};base64,${Buffer.from(buf).toString('base64')}`;
+      if (this.onload) this.onload();
+    }, (err) => { if (this.onerror) this.onerror(err); });
+  }
+}
+const writeVideoBlobToDb = new Function(
+  'DrexCloud', 'VIDEO_POSTS_CHUNK_CHARS', 'FileReader',
+  `${html.slice(writeStart, writeEnd)}; return writeVideoBlobToDb;`
+)({ database: () => ({ ref: (p) => new I.Ref(I.splitPath(p)) }) }, 300 * 1024, FakeFileReader);
 
 function putRequest(sk) {
   return { PutRequest: { Item: { pk: 'noteVideos', sk, v: JSON.stringify('video-chunk') } } };
@@ -131,12 +139,14 @@ async function testPartialVideoUploadRollsBackExactChunkKeys() {
   };
   I.setDocClient(db);
   const noteId = 'upload-rollback-test';
-  const chunks = Array.from({ length: 30 }, (_, i) => `data:video/mp4;base64,chunk-${i}`);
+  // 30 trozos: primer lote de 25 OK, segundo lote falla, rollback borra todo.
+  const chunkBytes = Math.floor((300 * 1024 - 64) / 4) * 3;
+  const blob = new Blob([Buffer.alloc(chunkBytes * 30, 7)], { type: 'video/mp4' });
   await assert.rejects(
-    writeVideoChunksToDb(noteId, chunks),
+    writeVideoBlobToDb(noteId, blob, 'video/mp4'),
     (err) => err && err.code === 'ValidationException' && /second upload batch/.test(err.message)
   );
-  assert.strictEqual(calls, 4, 'Tras el fallo, deben ejecutarse las dos tandas de borrado compensatorio');
+  assert.strictEqual(calls, 3, 'Tras el fallo, el rollback borra los trozos parciales en un lote');
   assert.strictEqual(store.size, 0, 'No deben quedar chunks huérfanos tras una carga fallida');
 }
 

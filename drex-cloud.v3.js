@@ -3131,7 +3131,7 @@ function withCredRetry(opFn) {
     }).then(function () { notifyLocal(segs); return null; });
   };
 
-  Ref.prototype.update = function (obj) {
+  Ref.prototype.update = function (obj, options) {
     var base = this._segs;
     if (!isPlainObject(obj)) return Promise.reject(new Error('update() requiere un objeto'));
     var leafReqs = [];
@@ -3181,11 +3181,16 @@ function withCredRetry(opFn) {
       return putLeaf(l.segs[0], l.segs.slice(1).join('/'), l.value);
     });
     var chain = batchWriteAll(putReqs);
-    prefixLists.forEach(function (s) {
-      chain = chain.then(function () { return deleteSubtreeExcept(s, writtenScalarPaths); });
-    });
+    // skipOrphanCleanup: para escrituras masivas de hojas conocidas (trozos
+    // de vídeo), donde no hay hijos huérfanos que limpiar; evita una
+    // consulta por hoja en cada lote.
+    if (!(options && options.skipOrphanCleanup)) {
+      prefixLists.forEach(function (s) {
+        chain = chain.then(function () { return deleteSubtreeExcept(s, writtenScalarPaths); });
+      });
+    }
     return chain
-      .then(function () { return batchWriteAll(delReqs); })
+      .then(function () { return (options && options.skipOrphanCleanup) ? null : batchWriteAll(delReqs); })
       .then(function () {
         leafReqs.forEach(function (l) { notifyLocal(l.segs); });
         return null;
