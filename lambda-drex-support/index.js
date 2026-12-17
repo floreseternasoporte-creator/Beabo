@@ -52,6 +52,9 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // Gemini (Google AI Studio) para generar foto de perfil y portada.
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
+const CF_ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '';
+const CF_API_TOKEN = process.env.CF_API_TOKEN || '';
+const CF_IMAGE_MODEL = process.env.CF_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell';
 const AI_IMAGE_LIMIT = 2;
 const AI_IMAGE_WINDOW_MS = 4 * 24 * 3600 * 1000;
 
@@ -253,7 +256,7 @@ async function aiImageGenerate(claims, body) {
   const prompt = cleanText(body.prompt, 600).trim();
   const kind = body.kind === 'cover' ? 'cover' : 'avatar';
   if (prompt.length < 3) return { status: 400, body: { error: 'prompt_too_short' } };
-  if (!GEMINI_API_KEY) return { status: 503, body: { error: 'ai_image_not_configured' } };
+  if (!CF_API_TOKEN && !GEMINI_API_KEY) return { status: 503, body: { error: 'ai_image_not_configured' } };
   const usage = await aiImageUsage(claims.sub);
   if (usage.remaining <= 0) {
     return { status: 429, body: { error: 'ai_image_limit', remaining: 0, limit: AI_IMAGE_LIMIT, resetAt: usage.resetAt } };
@@ -261,31 +264,56 @@ async function aiImageGenerate(claims, body) {
   const fullPrompt = kind === 'cover'
     ? 'Wide profile cover banner image, landscape composition, no text, no words, no letters, no watermark. ' + prompt
     : 'Square profile picture, centered composition that reads well inside a circle crop, no text, no words, no letters, no watermark. ' + prompt;
-  let res;
-  try {
-    res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_IMAGE_MODEL + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: {
-          responseModalities: ['IMAGE'],
-          imageConfig: { aspectRatio: kind === 'cover' ? '16:9' : '1:1' },
-        },
-      }),
-    });
-  } catch (e) {
-    console.log('ai image gemini error', String((e && e.message) || e).slice(0, 200));
-    return { status: 502, body: { error: 'ai_image_failed' } };
+  // Proveedor principal: Cloudflare Workers AI (nivel gratuito).
+  // Respaldo: Gemini si Cloudflare falla y hay clave de Google.
+  let imageDataUrl = null;
+  let busy = false;
+  if (CF_ACCOUNT_ID && CF_API_TOKEN) {
+    try {
+      const res = await fetch('https://api.cloudflare.com/client/v4/accounts/' + CF_ACCOUNT_ID + '/ai/run/' + CF_IMAGE_MODEL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CF_API_TOKEN },
+        body: JSON.stringify({ prompt: fullPrompt, steps: 6 }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const b64 = data && data.result && data.result.image;
+        if (b64) imageDataUrl = 'data:image/jpeg;base64,' + b64;
+      } else {
+        console.log('ai image cloudflare http', res.status, String(await res.text()).slice(0, 200));
+        if (res.status === 429) busy = true;
+      }
+    } catch (e) {
+      console.log('ai image cloudflare error', String((e && e.message) || e).slice(0, 200));
+    }
   }
-  if (!res.ok) {
-    console.log('ai image gemini http', res.status, String(await res.text()).slice(0, 200));
-    return { status: 502, body: { error: res.status === 429 ? 'ai_image_busy' : 'ai_image_failed' } };
+  if (!imageDataUrl && GEMINI_API_KEY) {
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_IMAGE_MODEL + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: fullPrompt }] }],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: kind === 'cover' ? '16:9' : '1:1' },
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+        const img = parts.find((pt) => pt && pt.inlineData && pt.inlineData.data);
+        if (img) imageDataUrl = 'data:' + (img.inlineData.mimeType || 'image/png') + ';base64,' + img.inlineData.data;
+      } else {
+        console.log('ai image gemini http', res.status, String(await res.text()).slice(0, 200));
+        if (res.status === 429) busy = true;
+      }
+    } catch (e) {
+      console.log('ai image gemini error', String((e && e.message) || e).slice(0, 200));
+    }
   }
-  const data = await res.json().catch(() => null);
-  const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-  const img = parts.find((pt) => pt && pt.inlineData && pt.inlineData.data);
-  if (!img) return { status: 502, body: { error: 'ai_image_failed' } };
+  if (!imageDataUrl) return { status: 502, body: { error: busy ? 'ai_image_busy' : 'ai_image_failed' } };
   const stamps = usage.stamps.concat(Date.now());
   try {
     await ddb.send(new PutCommand({ TableName: SUPPORT_TABLE, Item: {
@@ -294,7 +322,7 @@ async function aiImageGenerate(claims, body) {
   } catch (_) {}
   return { status: 200, body: {
     ok: true,
-    image: 'data:' + (img.inlineData.mimeType || 'image/png') + ';base64,' + img.inlineData.data,
+    image: imageDataUrl,
     remaining: Math.max(0, AI_IMAGE_LIMIT - stamps.length),
     limit: AI_IMAGE_LIMIT,
     resetAt: new Date(stamps[0] + AI_IMAGE_WINDOW_MS).toISOString(),
@@ -444,7 +472,7 @@ exports.handler = async (event) => {
   const method = (event.requestContext && event.requestContext.http && event.requestContext.http.method) || '';
   const path = (event.requestContext && event.requestContext.http && event.requestContext.http.path) || event.rawPath || '';
   if (method === 'OPTIONS') return resp(204, {}, origin);
-  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true, groq: !!GROQ_API_KEY, model: GROQ_MODEL, geminiImage: !!GEMINI_API_KEY }, origin);
+  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true, groq: !!GROQ_API_KEY, model: GROQ_MODEL, geminiImage: !!GEMINI_API_KEY, cfImage: !!(CF_ACCOUNT_ID && CF_API_TOKEN) }, origin);
   if (method !== 'POST') return resp(404, { error: 'not_found' }, origin);
 
   let body;
