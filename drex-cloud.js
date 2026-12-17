@@ -5669,7 +5669,7 @@ function withCredRetry(opFn) {
         body: JSON.stringify(body)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (data) {
-          if (!r.ok || !data || data.ok !== true) throw new Error((data && data.error) || 'support/failed');
+          if (!r.ok || !data || data.ok !== true) { var err = new Error((data && data.error) || 'support/failed'); err.data = data || {}; throw err; }
           return data;
         });
       });
@@ -5709,6 +5709,18 @@ function withCredRetry(opFn) {
       });
       return supportCall('/support/ai/chat', { messages: clean, lang: String(lang || 'es').slice(0, 5) })
         .then(function (d) { return d || {}; });
+    },
+    // Generar foto de perfil / portada con IA (Gemini en la Lambda
+    // drex-support; la clave nunca va al cliente). Límite de 2 cada
+    // 4 días contado en el servidor.
+    aiImageStatus: function () {
+      return supportCall('/ai/image/status', {}).then(function (d) { return d || {}; });
+    },
+    aiImageGenerate: function (prompt, kind) {
+      return supportCall('/ai/image', {
+        prompt: String(prompt || '').slice(0, 600),
+        kind: kind === 'cover' ? 'cover' : 'avatar'
+      }).then(function (d) { return d || {}; });
     },
     isOwner: function () {
       var u = supportUser();

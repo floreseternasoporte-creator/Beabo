@@ -14,6 +14,13 @@
 //     cuando no hay clave Groq o Groq falla / se limita (429): el cliente
 //     responde con su base local de respuestas y el escalado sigue
 //     funcionando (el ticket se crea con la Lambda ya desplegada).
+// Generar foto de perfil / portada con IA (Gemini, lado servidor):
+//   POST /ai/image/status        {idToken} → {ok, remaining, resetAt}
+//   POST /ai/image               {idToken, prompt, kind:'avatar'|'cover'}
+//     → {ok, image (data URL), remaining, resetAt}
+//     Límite: 2 imágenes cada 4 días por usuario, contado en el servidor
+//     solo cuando la generación sale bien. La clave GEMINI_API_KEY vive
+//     solo en las variables de entorno de esta Lambda.
 // Avisos por correo (SES):
 //   POST /support-notify         {idToken, kind:'report', reference}
 //   GET  /health                 → {ok, groq, model}
@@ -41,6 +48,12 @@ const SUPPORT_TABLE = process.env.SUPPORT_TABLE || 'drex-support-tickets';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+// Gemini (Google AI Studio) para generar foto de perfil y portada.
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
+const AI_IMAGE_LIMIT = 2;
+const AI_IMAGE_WINDOW_MS = 4 * 24 * 3600 * 1000;
 
 const ses = new SESv2Client({ region: 'us-east-1' });
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: 'us-east-1' }));
@@ -217,6 +230,77 @@ async function aiChat(claims, body) {
   }
 }
 
+// --- Generar imagen con IA (foto de perfil / portada) ------------------
+async function aiImageUsage(sub) {
+  const key = 'aiimg#' + sub;
+  let stamps = [];
+  try {
+    const r = await ddb.send(new GetCommand({ TableName: SUPPORT_TABLE, Key: { ticketId: key } }));
+    if (r.Item && Array.isArray(r.Item.stamps)) stamps = r.Item.stamps.filter((t) => typeof t === 'number');
+  } catch (_) {}
+  const now = Date.now();
+  stamps = stamps.filter((t) => now - t < AI_IMAGE_WINDOW_MS).sort((a, b) => a - b);
+  return { key, stamps, remaining: Math.max(0, AI_IMAGE_LIMIT - stamps.length),
+    resetAt: stamps.length ? new Date(stamps[0] + AI_IMAGE_WINDOW_MS).toISOString() : null };
+}
+
+async function aiImageStatus(claims) {
+  const u = await aiImageUsage(claims.sub);
+  return { status: 200, body: { ok: true, remaining: u.remaining, limit: AI_IMAGE_LIMIT, resetAt: u.resetAt } };
+}
+
+async function aiImageGenerate(claims, body) {
+  const prompt = cleanText(body.prompt, 600).trim();
+  const kind = body.kind === 'cover' ? 'cover' : 'avatar';
+  if (prompt.length < 3) return { status: 400, body: { error: 'prompt_too_short' } };
+  if (!GEMINI_API_KEY) return { status: 503, body: { error: 'ai_image_not_configured' } };
+  const usage = await aiImageUsage(claims.sub);
+  if (usage.remaining <= 0) {
+    return { status: 429, body: { error: 'ai_image_limit', remaining: 0, limit: AI_IMAGE_LIMIT, resetAt: usage.resetAt } };
+  }
+  const fullPrompt = kind === 'cover'
+    ? 'Wide profile cover banner image, landscape composition, no text, no words, no letters, no watermark. ' + prompt
+    : 'Square profile picture, centered composition that reads well inside a circle crop, no text, no words, no letters, no watermark. ' + prompt;
+  let res;
+  try {
+    res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_IMAGE_MODEL + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: fullPrompt }] }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: kind === 'cover' ? '16:9' : '1:1' },
+        },
+      }),
+    });
+  } catch (e) {
+    console.log('ai image gemini error', String((e && e.message) || e).slice(0, 200));
+    return { status: 502, body: { error: 'ai_image_failed' } };
+  }
+  if (!res.ok) {
+    console.log('ai image gemini http', res.status, String(await res.text()).slice(0, 200));
+    return { status: 502, body: { error: res.status === 429 ? 'ai_image_busy' : 'ai_image_failed' } };
+  }
+  const data = await res.json().catch(() => null);
+  const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+  const img = parts.find((pt) => pt && pt.inlineData && pt.inlineData.data);
+  if (!img) return { status: 502, body: { error: 'ai_image_failed' } };
+  const stamps = usage.stamps.concat(Date.now());
+  try {
+    await ddb.send(new PutCommand({ TableName: SUPPORT_TABLE, Item: {
+      ticketId: usage.key, userId: 'ai-image-limit', stamps, updatedAt: new Date().toISOString(),
+    } }));
+  } catch (_) {}
+  return { status: 200, body: {
+    ok: true,
+    image: 'data:' + (img.inlineData.mimeType || 'image/png') + ';base64,' + img.inlineData.data,
+    remaining: Math.max(0, AI_IMAGE_LIMIT - stamps.length),
+    limit: AI_IMAGE_LIMIT,
+    resetAt: new Date(stamps[0] + AI_IMAGE_WINDOW_MS).toISOString(),
+  } };
+}
+
 async function createCase(claims, body) {
   const message = cleanText(body.message, 4000).trim();
   if (message.length < 10) return { status: 400, body: { error: 'message_too_short' } };
@@ -360,7 +444,7 @@ exports.handler = async (event) => {
   const method = (event.requestContext && event.requestContext.http && event.requestContext.http.method) || '';
   const path = (event.requestContext && event.requestContext.http && event.requestContext.http.path) || event.rawPath || '';
   if (method === 'OPTIONS') return resp(204, {}, origin);
-  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true, groq: !!GROQ_API_KEY, model: GROQ_MODEL }, origin);
+  if (method === 'GET' && path.endsWith('/health')) return resp(200, { ok: true, groq: !!GROQ_API_KEY, model: GROQ_MODEL, geminiImage: !!GEMINI_API_KEY }, origin);
   if (method !== 'POST') return resp(404, { error: 'not_found' }, origin);
 
   let body;
@@ -389,6 +473,8 @@ exports.handler = async (event) => {
     else if (path.endsWith('/support/admin/reply')) out = await adminReply(claims, body);
     else if (path.endsWith('/support/admin/status')) out = await adminStatus(claims, body);
     else if (path.endsWith('/support/ai/chat')) out = await aiChat(claims, body);
+    else if (path.endsWith('/ai/image/status')) out = await aiImageStatus(claims);
+    else if (path.endsWith('/ai/image')) out = await aiImageGenerate(claims, body);
     else if (path.endsWith('/support-notify')) out = await reportNotify(claims, body);
     else return resp(404, { error: 'not_found' }, origin);
     return resp(out.status, out.body, origin);
