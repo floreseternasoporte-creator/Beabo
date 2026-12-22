@@ -5286,3 +5286,21 @@ Object.assign(APP_ENGLISH_TEXT, {
   "¿Entraste con Google? Esa cuenta no tiene contraseña de Drex, así que no le llega ningún código. Entra con Google.": "Did you sign in with Google? That account has no Drex password, so no code will arrive. Sign in with Google.",
   "Continuar con Google": "Continue with Google"
 });
+
+/* Completa tu perfil (2026-12-22) */
+Object.assign(APP_ENGLISH_TEXT, {
+  "Completa tu perfil": "Complete your profile",
+  "1 restante": "1 left",
+  "{n} restantes": "{n} left",
+  "Agregar foto": "Add a photo",
+  "Pon una foto para que te reconozcan.": "Add a photo so people recognize you.",
+  "Agregar portada": "Add a cover",
+  "Elige una imagen para la parte de arriba de tu perfil.": "Choose an image for the top of your profile.",
+  "Agregar presentación": "Add a bio",
+  "Cuéntales a los demás quién eres.": "Tell people who you are.",
+  "Agregar enlace": "Add a link",
+  "Añade tu sitio o tus otras redes.": "Add your website or your other profiles.",
+  "Comparte tu primera publicación en Drex.": "Share your first post on Drex.",
+  "Crear": "Create",
+  "Listo": "Done"
+});
