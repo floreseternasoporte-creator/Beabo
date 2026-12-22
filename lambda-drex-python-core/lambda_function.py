@@ -14,10 +14,19 @@ Contrato: Function URL, POST JSON {action, accessToken, ...}
   - trends {limit?}                    -> {trends:[{tag,count,score}], cached}
   - search_suggest {q, limit?}         -> {people:[{username,displayName,avatar?,verified?}]}
   - insights_me {}                     -> {insights:{...solo datos reales...}}
+  - captcha_verify {captchaAction, token}   (SIN sesión, pre-login)
+        -> {enabled, ok, pass, expiresIn}  Turnstile invisible verificado en
+           servidor contra Cloudflare siteverify; pase corto firmado HMAC
+           (~5 min, ligado a la acción signup/login/forgot/resend).
+  - captcha_pass_check {captchaAction, pass} (SIN sesión)
+        -> {enabled, ok}  valida un pase emitido (para el futuro
+           presignup trigger de Cognito; ver INFORME de Turnstile).
 
 Auth: access token de Cognito validado con GetUser (mismo patrón que
 lambda-drex-data-export). El uid sale SOLO del token verificado.
 El cliente obtiene el token con DrexCloud.auth().getAccessToken().
+Las acciones captcha_* son pre-login: no llevan accessToken; se
+protegen con rate limit por IP y la verificación de Cloudflare.
 
 Datos reales (tabla drex-kv, pk=primer segmento, sk=resto, v=JSON por hoja):
   communityNotes/<postId>/<campo>   content, authorId, timestamp, upvotes,
@@ -38,6 +47,13 @@ Nunca se devuelven emails ni datos privados.
 Variables de entorno:
   DREX_TABLE     tabla DynamoDB (default: drex-kv)
   CORS_ORIGINS   orígenes separados por coma (default: los oficiales)
+  TURNSTILE_SECRET       secret key del widget Turnstile. Sin ella,
+                         captcha queda DESACTIVADO (enabled:false) y la
+                         app se comporta como antes de existir esta capa.
+  CAPTCHA_PASS_SECRET    secreto HMAC de los pases (recomendado, distinto
+                         del de Cloudflare; si falta se deriva del secret)
+  TURNSTILE_HOSTNAMES    hostnames aceptados, separados por coma
+                         (default: los dominios oficiales de Drex)
 
 IAM mínimo: ver README.md (GetItem/Query/PutItem/UpdateItem sobre drex-kv;
 Cognito GetUser es API pública con el access token, sin IAM).
@@ -45,11 +61,16 @@ Cognito GetUser es API pública con el access token, sin IAM).
 import base64
 import difflib
 import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import time
 import unicodedata
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
 
 try:  # perezoso: los tests usan dobles sin boto3 instalado
     import boto3
@@ -677,8 +698,167 @@ def action_insights(uid):
     return {"insights": insights}
 
 
+# -------------------------------------- 5. Turnstile invisible (pre-login) --
+# Superficies sin sesión donde un bot hace daño: crear cuentas en masa
+# (signup), bombardear códigos de recuperación (forgot) y de confirmación
+# (resend), y probar contraseñas (login, solo tras fallos: lo decide el
+# cliente). Dentro de sesión NO va captcha: cuenta + anti-spam + rate
+# limits. La verificación es SIEMPRE aquí, nunca en el cliente: la secret
+# key vive solo en la variable de entorno de esta Lambda.
+CAPTCHA_ACTIONS = ("signup", "login", "forgot", "resend")
+CAPTCHA_PASS_TTL_S = 300          # pase válido ~5 minutos
+CAPTCHA_TOKEN_MAX_AGE_S = 330     # token Turnstile: 300 s, un solo uso
+CAPTCHA_RL_IP_MAX = 30            # verificaciones/minuto por IP
+_SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+
+def _captcha_secret():
+    return (os.environ.get("TURNSTILE_SECRET") or "").strip()
+
+
+
+def _captcha_hostnames():
+    raw = os.environ.get(
+        "TURNSTILE_HOSTNAMES",
+        "drex.glamworksapps.workers.dev,"
+        "floreseternasoporte-creator.github.io,localhost")
+    return set(h.strip().lower() for h in raw.split(",") if h.strip())
+
+
+def _pass_key():
+    own = (os.environ.get("CAPTCHA_PASS_SECRET") or "").strip()
+    if own:
+        return own.encode("utf-8")
+    # Derivado del secret de Cloudflare: funciona sin configurar nada más,
+    # pero lo recomendado es un CAPTCHA_PASS_SECRET propio.
+    return hashlib.sha256(
+        ("drex-captcha-pass:" + _captcha_secret()).encode("utf-8")).digest()
+
+
+def _b64u(raw):
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _b64u_decode(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def issue_captcha_pass(captcha_action):
+    """Pase corto firmado (HMAC-SHA256), ligado a la acción, ~5 min."""
+    now = _now_s()
+    payload = {"a": captcha_action, "iat": now,
+               "exp": now + CAPTCHA_PASS_TTL_S,
+               "jti": secrets.token_hex(8)}
+    body = _b64u(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    sig = _b64u(hmac.new(_pass_key(), body.encode("ascii"),
+                         hashlib.sha256).digest())
+    return body + "." + sig
+
+
+def verify_captcha_pass(pass_token, captcha_action):
+    """True si el pase es nuestro, de esta acción y no caducó.
+    Lo usará el presignup trigger cuando se cierre el registro del todo;
+    hoy lo expone captcha_pass_check y lo cubren los tests."""
+    try:
+        body, sig = str(pass_token or "").split(".", 1)
+        expected = _b64u(hmac.new(_pass_key(), body.encode("ascii"),
+                                  hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, expected):
+            return False
+        payload = json.loads(_b64u_decode(body).decode("utf-8"))
+        if payload.get("a") != captcha_action:
+            return False
+        return int(payload.get("exp") or 0) >= _now_s()
+    except Exception:
+        return False
+
+
+def _siteverify(token, remote_ip):
+    """POST a Cloudflare siteverify. Inyectable en tests vía _test."""
+    fn = _test.get("siteverify")
+    if fn:
+        return fn(token, remote_ip)
+    data = urllib.parse.urlencode({
+        "secret": _captcha_secret(), "response": token,
+        "remoteip": remote_ip or ""}).encode("utf-8")
+    req = urllib.request.Request(_SITEVERIFY_URL, data=data, method="POST")
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    with urllib.request.urlopen(req, timeout=4) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def action_captcha_verify(body, remote_ip):
+    """Verifica un token Turnstile y emite el pase.
+    Sin TURNSTILE_SECRET: desactivado, la app sigue como hoy.
+    Cloudflare caído: 503 retryable (el cliente decide por superficie:
+    registro/recuperar/reenviar reintentan; login no bloquea al dueño).
+    Fallo / acción distinta / token reusado o caducado: 403.
+    Turnstile no devuelve score: pasa o no pasa.
+    """
+    if not _captcha_secret():
+        return {"enabled": False, "ok": True}
+    captcha_action = str(body.get("captchaAction") or "")
+    if captcha_action not in CAPTCHA_ACTIONS:
+        raise HttpError(400, "bad_captcha_action")
+    token = str(body.get("token") or "")
+    if not token or len(token) > 4096:
+        raise HttpError(400, "bad_captcha_token")
+    try:
+        verdict = _siteverify(token, remote_ip)
+    except Exception:
+        raise HttpError(503, "captcha_unavailable")
+    if not isinstance(verdict, dict):
+        raise HttpError(503, "captcha_unavailable")
+    errors = verdict.get("error-codes") or []
+    if not verdict.get("success"):
+        if "timeout-or-duplicate" in errors:
+            raise HttpError(403, "captcha_reused_or_expired")
+        if "internal-error" in errors:
+            raise HttpError(503, "captcha_unavailable")
+        raise HttpError(403, "captcha_failed")
+    verdict_action = str(verdict.get("action") or "")
+    if verdict_action and verdict_action != captcha_action:
+        raise HttpError(403, "captcha_action_mismatch")
+    verdict_cdata = str(verdict.get("cdata") or "")
+    if verdict_cdata and verdict_cdata != "drex-" + captcha_action:
+        raise HttpError(403, "captcha_action_mismatch")
+    hostname = str(verdict.get("hostname") or "").lower()
+    if hostname and hostname not in _captcha_hostnames():
+        raise HttpError(403, "captcha_hostname")
+    ts_raw = str(verdict.get("challenge_ts") or "")
+    if ts_raw:
+        try:
+            ts = datetime.fromisoformat(
+                ts_raw.replace("Z", "+00:00")).timestamp()
+            age = _now_s() - ts
+            if age > CAPTCHA_TOKEN_MAX_AGE_S or age < -60:
+                raise HttpError(403, "captcha_reused_or_expired")
+        except HttpError:
+            raise
+        except Exception:
+            pass  # fecha ilegible: manda el veredicto de Cloudflare
+    print("captcha action=%s ok" % captcha_action)
+    return {"enabled": True, "ok": True,
+            "pass": issue_captcha_pass(captcha_action),
+            "expiresIn": CAPTCHA_PASS_TTL_S}
+
+
+def action_captcha_pass_check(body):
+    if not _captcha_secret():
+        return {"enabled": False, "ok": True}
+    captcha_action = str(body.get("captchaAction") or "")
+    if captcha_action not in CAPTCHA_ACTIONS:
+        raise HttpError(400, "bad_captcha_action")
+    ok = verify_captcha_pass(body.get("pass"), captcha_action)
+    if not ok:
+        raise HttpError(403, "captcha_pass_invalid")
+    return {"enabled": True, "ok": True}
+
+
 # ---------------------------------------------------------------- handler --
-_ACTIONS = ("integrity_check", "trends", "search_suggest", "insights_me")
+_ACTIONS = ("integrity_check", "trends", "search_suggest", "insights_me",
+            "captcha_verify", "captcha_pass_check")
+_CAPTCHA_ACTIONS_SET = ("captcha_verify", "captcha_pass_check")
 
 
 def lambda_handler(event, context):
@@ -694,6 +874,17 @@ def lambda_handler(event, context):
         action = str(body.get("action") or "")
         if action not in _ACTIONS:
             return _resp(400, {"error": "bad_action"}, origin)
+        if action in _CAPTCHA_ACTIONS_SET:
+            # Pre-login: sin accessToken. Rate limit por IP propio, más
+            # estricto que el general porque es una puerta pública.
+            if _rate_limited("pycore-captcha-ip", _client_ip(event),
+                             CAPTCHA_RL_IP_MAX):
+                return _resp(429, {"error": "rate_limited"}, origin)
+            if action == "captcha_verify":
+                result = action_captcha_verify(body, _client_ip(event))
+            else:
+                result = action_captcha_pass_check(body)
+            return _resp(200, result, origin)
         token = body.get("accessToken") or ""
         if not token:
             for k, v in (event.get("headers") or {}).items():
