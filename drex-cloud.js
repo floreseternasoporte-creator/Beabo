@@ -3490,17 +3490,27 @@ function withCredRetry(opFn) {
     var code = (err && err.code) || '';
     var message = (err && err.message) || 'Error de autenticación';
     var out = new Error(message);
+    out.cognitoCode = code;
     switch (code) {
       case 'UserNotFoundException': out.code = 'auth/user-not-found'; break;
       case 'NotAuthorizedException': out.code = 'auth/wrong-password'; out.message = 'Correo o contraseña incorrectos.'; break;
       case 'UsernameExistsException': out.code = 'auth/email-already-in-use'; break;
       case 'InvalidPasswordException': out.code = 'auth/weak-password'; out.message = 'La contraseña no cumple los requisitos mínimos.'; break;
-      case 'InvalidParameterException': out.code = 'auth/invalid-email'; break;
+      case 'InvalidParameterException':
+        out.code = /no registered\/verified|no verified|not verified/i.test(message)
+          ? 'auth/no-verified-recovery' : 'auth/invalid-email'; break;
       case 'UserNotConfirmedException': out.code = 'auth/user-not-confirmed'; out.message = 'Debes verificar tu correo antes de iniciar sesión.'; break;
       case 'CodeMismatchException': out.code = 'auth/invalid-verification-code'; out.message = 'El código de verificación no es válido.'; break;
       case 'ExpiredCodeException': out.code = 'auth/code-expired'; out.message = 'El código venció. Solicita uno nuevo.'; break;
-      case 'LimitExceededException': out.code = 'auth/too-many-requests'; break;
+      case 'LimitExceededException':
+        out.code = /daily email limit/i.test(message)
+          ? 'auth/daily-email-limit' : 'auth/too-many-requests'; break;
       case 'TooManyRequestsException': out.code = 'auth/too-many-requests'; break;
+      case 'CodeDeliveryFailureException':
+      case 'InvalidEmailRoleAccessPolicyException':
+      case 'InvalidSmsRoleAccessPolicyException':
+      case 'InvalidSmsRoleTrustRelationshipException':
+        out.code = 'auth/delivery-failed'; break;
       case 'PasswordResetRequiredException': out.code = 'auth/password-reset-required'; out.message = 'Debes restablecer tu contraseña.'; break;
       default: out.code = 'auth/unknown';
     }

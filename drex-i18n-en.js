@@ -5275,3 +5275,14 @@ Object.assign(APP_ENGLISH_TEXT, {
   "Completa tu verificación con Didit para enviar tu solicitud.":"Complete your verification with Didit to submit your request.",
   "Esperando resultado de Didit":"Waiting for Didit's result"
 });
+
+Object.assign(APP_ENGLISH_TEXT, {
+  "Hoy ya no podemos enviar más códigos por correo. Inténtalo mañana o contáctanos si es urgente.": "We can't send any more codes by email today. Try again tomorrow or contact us if it's urgent.",
+  "No pudimos enviar el código por correo. Inténtalo de nuevo en unos minutos; si sigue fallando, contáctanos.": "We couldn't send the code by email. Try again in a few minutes; if it keeps failing, contact us.",
+  "No pudimos enviar el código. Revisa tu conexión e inténtalo de nuevo.": "We couldn't send the code. Check your connection and try again.",
+  "No pudimos enviar el código. Inténtalo de nuevo en unos minutos; si sigue fallando, contáctanos.": "We couldn't send the code. Try again in a few minutes; if it keeps failing, contact us.",
+  "Tu correo aún no está verificado, así que no podemos enviarte el código. Verifica tu correo primero.": "Your email isn't verified yet, so we can't send you the code. Verify your email first.",
+  "¿No te llega? Revisa spam o promociones. Si te registraste con Google, entra con Google: esa cuenta no usa contraseña de Drex. Si tu correo aún no está verificado, inicia sesión para verificarlo primero.": "Not getting it? Check spam or promotions. If you signed up with Google, sign in with Google: that account doesn't use a Drex password. If your email isn't verified yet, sign in to verify it first.",
+  "¿Entraste con Google? Esa cuenta no tiene contraseña de Drex, así que no le llega ningún código. Entra con Google.": "Did you sign in with Google? That account has no Drex password, so no code will arrive. Sign in with Google.",
+  "Continuar con Google": "Continue with Google"
+});
