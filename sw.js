@@ -6,7 +6,7 @@
    dominio (404) y cache.addAll() fallaba EN BLOQUE: la instalación nunca
    completaba, skipWaiting jamás corría y la PWA instalada quedaba congelada
    en la versión vieja. */
-const DREX_SW_VERSION = 'drex-v267';
+const DREX_SW_VERSION = 'drex-v268';
 const DREX_STATIC_ASSETS = [
   './',
   './index.html',
@@ -180,6 +180,11 @@ self.addEventListener('notificationclick', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // Nunca interceptar blob:/data: ni media: el reproductor de video usa
+  // URLs blob: y la Cache API no las admite; pasarlas por cache-first
+  // puede romper la reproduccion.
+  try { const u = new URL(req.url); if (u.protocol !== 'http:' && u.protocol !== 'https:') return; } catch (_) { return; }
+  if (req.destination === 'video' || req.destination === 'audio') return;
 
   // C220: version.json SIEMPRE va a la red y nunca a la caché (ni se sirve
   // de ella). Es el chequeo de versión del mecanismo de actualización; si
