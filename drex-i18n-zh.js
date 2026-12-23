@@ -1,6 +1,12 @@
 /* Drex i18n [ZH] — Fase 2 (2026-10-19): solo este idioma. EN es fallback y se carga aparte cuando hace falta. */
 
 var APP_CHINESE_TEXT = {
+"No se pudieron cargar los instantes. Inténtalo de nuevo.":"无法加载瞬间，请重试。",
+"Tu instante":"你的瞬间",
+"¿Qué tienes en mente?":"你在想什么？",
+"Disponible durante 5 horas":"5 小时内可见",
+"Escribe un instante…":"写下一个瞬间…",
+
 /* C269-PERFIL-TABS */
 "Respuestas":"回复",
 "En la publicación de":"在以下帖子中",
@@ -2790,25 +2796,25 @@ var APP_CHINESE_TEXT = {
 
 
 
-"Destellos":"闪光",
+"Destellos":"闪光","Instantes":"瞬间",
 "Amigos":"朋友",
-"Filtrar destellos":"筛选闪光",
-"Tomar un destello":"拍摄闪光",
+"Filtrar destellos":"筛选闪光","Filtrar instantes":"筛选瞬间",
+"Tomar un destello":"拍摄闪光","Tomar un instante":"拍摄瞬间",
 "Nueva":"新建",
-"Publicando destello…":"正在发布闪光…",
-"Tu destello se publicó":"你的闪光已发布",
-"No se pudo publicar el destello. Inténtalo de nuevo.":"闪光发布失败，请重试。",
-"Aún no hay destellos. ¡Sé la primera persona en compartir uno!":"还没有闪光，成为第一个分享的人吧！",
+"Publicando destello…":"正在发布闪光…","Publicando instante…":"正在发布瞬间…",
+"Tu destello se publicó":"你的闪光已发布","Tu instante se publicó":"你的瞬间已发布",
+"No se pudo publicar el destello. Inténtalo de nuevo.":"闪光发布失败，请重试。","No se pudo publicar el instante. Inténtalo de nuevo.":"瞬间发布失败，请重试。",
+"Aún no hay destellos. ¡Sé la primera persona en compartir uno!":"还没有闪光，成为第一个分享的人吧！","Aún no hay instantes. ¡Sé la primera persona en compartir uno!":"还没有瞬间，成为第一个分享的人吧！",
 "quedan {n} h":"还剩 {n} 小时",
 "quedan {n} min":"还剩 {n} 分钟",
 "menos de 1 min":"不到 1 分钟",
-"El destello ha expirado":"该闪光已过期",
-"Ver destello de ":"查看",
-"Inicia sesión para compartir un destello.":"登录后即可分享闪光。",
-"¿Eliminar este destello? Esta acción no se puede deshacer.":"要删除这个闪光吗？此操作无法撤销。",
-"El destello se eliminó":"闪光已删除",
-"No se pudo eliminar el destello. Inténtalo de nuevo.":"闪光删除失败，请重试。",
-"Los destellos desaparecen a las 5 horas":"闪光将在 5 小时后消失",
+"El destello ha expirado":"该闪光已过期","El instante ha expirado":"该瞬间已过期",
+"Ver destello de ":"查看","Ver instante de ":"查看",
+"Inicia sesión para compartir un destello.":"登录后即可分享闪光。","Inicia sesión para compartir un instante.":"登录后即可分享瞬间。",
+"¿Eliminar este destello? Esta acción no se puede deshacer.":"要删除这个闪光吗？此操作无法撤销。","¿Eliminar este instante? Esta acción no se puede deshacer.":"要删除这个瞬间吗？此操作无法撤销。",
+"El destello se eliminó":"闪光已删除","El instante se eliminó":"瞬间已删除",
+"No se pudo eliminar el destello. Inténtalo de nuevo.":"闪光删除失败，请重试。","No se pudo eliminar el instante. Inténtalo de nuevo.":"瞬间删除失败，请重试。",
+"Los destellos desaparecen a las 5 horas":"闪光将在 5 小时后消失","Los instantes desaparecen a las 5 horas":"瞬间将在 5 小时后消失",
 "quedan {h} h {m} min":'还剩 {h} 小时 {m} 分钟'
 ,"{n} vistas":'{n} 次浏览'
 ,"1 vista":'1 次浏览'
@@ -3259,7 +3265,7 @@ var APP_CHINESE_TEXT = {
 "Panel del host":"主播面板",
 "💎 {n} ({p}) se unió":"💎 {n}（{p}）加入了",
 /* DREX-PLUS */"Pagos":"付款","Historial de pagos y compras":"付款与购买记录","Tus movimientos reales de Drex Coins y Drex+.":"你的 Drex Coins 与 Drex+ 真实交易记录。","Aún no tienes movimientos":"暂无交易记录","Tus compras y pagos aparecerán aquí automáticamente.":"你的购买与付款将自动显示在这里。","Suscripción Drex+":"Drex+ 订阅","Plan actual":"当前方案","Cancelar suscripción":"取消订阅","Cambiar de plan":"更改方案","Actualizar método de pago":"更新付款方式","Gestionar en el portal seguro de Stripe":"在 Stripe 安全门户中管理","Compra de Drex Coins":"购买 Drex Coins","Pago de Drex+":"Drex+ 付款","Completado":"已完成","Fallido":"失败","Cargando tu historial…":"正在加载你的记录…","No pudimos cargar tu historial. Inténtalo de nuevo.":"无法加载你的记录，请重试。","monedas":"金币",
-"Trimestral":"季度","Semestral":"半年度","al trimestre":"每季度","al semestre":"每半年","Destellos exclusivos":"专属闪光","Crea y mira destellos efímeros. Solo miembros Plus.":"创建和观看限时闪光。仅限 Plus 会员。","Más caracteres":"更多字符","Escribe hasta 2,000 caracteres en tus publicaciones.":"在帖子中最多可写 2,000 个字符。","Prioridad en Destacados":"精选优先","Tus publicaciones suben en la sección Destacados.":"你的帖子在精选版块中排名更高。","Pendiente de pago":"待付款","Procesando":"处理中","Requiere acción":"需要操作","Cancelado":"已取消","No cobrado":"无法收取","Reembolsado":"已退款","Borrador":"草稿","En prueba":"试用中","Pago vencido":"逾期未付","Desconocido":"未知","Los pagos pendientes se confirman solos cuando Stripe procesa el cobro.":"待处理的付款会在 Stripe 处理扣款后自动确认。","Votos recibidos":"收到的投票","Destellos publicados":"已发布的闪光","Mejor publicación":"最佳帖子","votos netos":"净投票","Destellos es exclusivo de Drex+":"闪光是 Drex+ 的专属功能","Solo Plus":"仅限 Plus","Próximamente: alcance y visitas al perfil.":"即将推出：覆盖人数和个人主页访问量。",/* DREX-PLUS-PLANS */"Semanal":"每周","semana":"周","mes":"月","trimestre":"季度","semestre":"半年","año":"年","al":"每","2 años":"2年","cada 2 años":"每2年","De por vida":"终身","pago único":"一次性付款","Recomendado":"推荐","Ahorra 13%":"节省13%","Ahorra 17%":"节省17%","Ahorra 25%":"节省25%","Para siempre":"永久","Sin renovaciones: tuyo para siempre.":"无需续订，永久拥有。","Desde":"起",
+"Trimestral":"季度","Semestral":"半年度","al trimestre":"每季度","al semestre":"每半年","Destellos exclusivos":"专属闪光","Instantes exclusivos":"专属瞬间","Crea y mira destellos efímeros. Solo miembros Plus.":"创建和观看限时闪光。仅限 Plus 会员。","Crea y mira instantes efímeros. Solo miembros Plus.":"创建和观看限时瞬间。仅限 Plus 会员。","Más caracteres":"更多字符","Escribe hasta 2,000 caracteres en tus publicaciones.":"在帖子中最多可写 2,000 个字符。","Prioridad en Destacados":"精选优先","Tus publicaciones suben en la sección Destacados.":"你的帖子在精选版块中排名更高。","Pendiente de pago":"待付款","Procesando":"处理中","Requiere acción":"需要操作","Cancelado":"已取消","No cobrado":"无法收取","Reembolsado":"已退款","Borrador":"草稿","En prueba":"试用中","Pago vencido":"逾期未付","Desconocido":"未知","Los pagos pendientes se confirman solos cuando Stripe procesa el cobro.":"待处理的付款会在 Stripe 处理扣款后自动确认。","Votos recibidos":"收到的投票","Destellos publicados":"已发布的闪光","Instantes publicados":"已发布的瞬间","Mejor publicación":"最佳帖子","votos netos":"净投票","Destellos es exclusivo de Drex+":"闪光是 Drex+ 的专属功能","Instantes es exclusivo de Drex+":"瞬间是 Drex+ 的专属功能","Solo Plus":"仅限 Plus","Próximamente: alcance y visitas al perfil.":"即将推出：覆盖人数和个人主页访问量。",/* DREX-PLUS-PLANS */"Semanal":"每周","semana":"周","mes":"月","trimestre":"季度","semestre":"半年","año":"年","al":"每","2 años":"2年","cada 2 años":"每2年","De por vida":"终身","pago único":"一次性付款","Recomendado":"推荐","Ahorra 13%":"节省13%","Ahorra 17%":"节省17%","Ahorra 25%":"节省25%","Para siempre":"永久","Sin renovaciones: tuyo para siempre.":"无需续订，永久拥有。","Desde":"起",
 /* DREX-PLUS-C248 */"Crea más con Drex+":"用 Drex+ 创作更多","Elige el plan ideal para ti":"选择适合你的方案","Todo Drex, sin límites":"畅享 Drex，毫无限制","Sin anuncios, insignia dorada y todos los privilegios desbloqueados desde el primer día.":"无广告、金色徽章，所有权益第一天即解锁。","También incluye:":"还包括：",/* DREX-PLUS */"plus_coming_soon":"即将推出","Este plan aún no está disponible. Estará listo muy pronto.":"此方案暂不可用，很快就会上线。","No pudimos contactar el servidor de pagos desde tu conexión. Si usas VPN, bloqueador de anuncios o DNS privado, desactívalo e inténtalo de nuevo.":"无法从您的网络连接到支付服务器。如果您正在使用VPN、广告拦截器或私有DNS，请关闭后重试。","El servidor de pagos falló. Inténtalo de nuevo en unos minutos.":"支付服务器出错，请几分钟后再试。","Revisando tu conexión…":"正在检查你的连接…","No pudimos contactar el servidor de pagos.":"无法连接到支付服务器。","Mándanos captura de este mensaje para arreglarlo.":"请截图此消息发送给我们以便修复。","No se pudo contactar el servidor de pagos.":"无法连接到支付服务器。",
 "Mensaje":"消息","Uso estimado: {s}":"预估用量：{s}",
 "— Ver respuestas (n)":"— 查看回复 (n)",
@@ -3475,7 +3481,7 @@ var APP_CHINESE_TEXT = {
 "deslizar abajo para cerrar":"向下滑动关闭",
 "deslizar para cerrar":"滑动关闭",
 "Después":"之后",
-"destellos":"闪照",
+"destellos":"闪照","instantes":"瞬间",
 "Detalle técnico":"技术详情",
 "detenido por el usuario":"已被用户停止",
 "DMs limitados a quienes seguís":"私信仅限你关注的人",
@@ -3696,7 +3702,7 @@ var APP_CHINESE_TEXT = {
 "listo":"就绪",
 "Lo más votado · histórico":"最受好评 · 全部时间",
 "Los #tags de los posts que veas aparecerán aquí.":"你看到的帖子中的 #标签将显示在这里。",
-"Los destellos son exclusivos de Drex+.":"闪光是 Drex+ 专属功能。",
+"Los destellos son exclusivos de Drex+.":"闪光是 Drex+ 专属功能。","Los instantes son exclusivos de Drex+.":"瞬间是 Drex+ 专属功能。",
 "Los posts más votados suben en Populares.":"投票最多的帖子会在热门中上升。",
 "mañana":"明天",
 "Mañana":"明天",
@@ -4342,7 +4348,7 @@ var APP_CHINESE_TEXT = {
 "Hoy:":"今天：",
 "Tu música continúa en":"你的音乐继续在",
 "por":"由",
-"Ver destello de":"查看闪帖：",
+"Ver destello de":"查看闪帖：","Ver instante de":"查看瞬间：",
 "Publicación de":"帖子来自",
 "Este contenido no está disponible.":"此内容不可用。",
 "La votación ya está cerrada.":"投票已结束。",
@@ -4354,10 +4360,10 @@ var APP_CHINESE_TEXT = {
 "No puedes agregar a este usuario a un grupo contigo.":"你无法将此用户加入有你的群组。",
 "La contraseña debe tener al menos 8 caracteres.":"密码至少需要8个字符。",
 "La contraseña es demasiado débil. Usa al menos 8 caracteres.":"密码强度太弱。请使用至少8个字符。",
-"Los destellos desaparecen a las 5 horas. Toca el bot\\u00f3n de abajo para ser la primera persona en compartir uno.":"闪帖将在5小时后消失。点击下方按钮，成为第一个分享的人。",
+"Los destellos desaparecen a las 5 horas. Toca el bot\\u00f3n de abajo para ser la primera persona en compartir uno.":"闪帖将在5小时后消失。点击下方按钮，成为第一个分享的人。","Los instantes desaparecen a las 5 horas. Toca el bot\\\\u00f3n de abajo para ser la primera persona en compartir uno.":"瞬间将在5小时后消失。点击下方按钮，成为第一个分享的人。",
 "No se pudo abrir el chat. Int\\u00e9ntalo de nuevo.":"无法打开聊天。请重试。",
-"Volver\\u00e1s a ver sus destellos":"你将再次看到他们的闪帖",
-"Ya no ver\\u00e1s sus destellos":"你将不再看到他们的闪帖",
+"Volver\\u00e1s a ver sus destellos":"你将再次看到他们的闪帖","Volver\\\\u00e1s a ver sus instantes":"你将再次看到他们的瞬间",
+"Ya no ver\\u00e1s sus destellos":"你将不再看到他们的闪帖","Ya no ver\\\\u00e1s sus instantes":"你将不再看到他们的瞬间",
 "Nuevo inicio de sesi\\u00f3n":"新的登录",
 "\\u00bfCerrar esta sesi\\u00f3n de Drex?":"关闭此 Drex 会话吗？",
 "No se pudo cerrar la sesi\\u00f3n. Int\\u00e9ntalo de nuevo.":"无法关闭会话。请重试。",
@@ -4523,7 +4529,7 @@ var APP_CHINESE_TEXT = {
 "Escribe aquí tu apelación…":"在此写下你的申诉…",
 "Cerrar picker de stickers":"关闭贴纸选择器",
 "Limpiar búsqueda de stickers":"清除贴纸搜索",
-"Destello":"闪帖",
+"Destello":"闪帖","Instante":"瞬间",
 "Anterior":"上一个",
 "Siguiente":"下一个",
 "Visor de fotos":"照片查看器",
@@ -5235,9 +5241,9 @@ var APP_CHINESE_ATTRS = { "Esperando que termine la subida":"等待上传完成"
 
 "Describe el problema…":"描述问题…",
 "Descubrir publicaciones":"发现帖子",
-"Destello":"闪光",
-"Destellos":"闪光",
-"Destellos silenciados":"已静音的 Destellos",
+"Destello":"闪光","Instante":"瞬间",
+"Destellos":"闪光","Instantes":"瞬间",
+"Destellos silenciados":"已静音的 Destellos","Instantes silenciados":"已静音的 瞬间",
 "Editar":"编辑",
 
 "Ej. Café en inglés":"例如：用英语说咖啡",
@@ -5247,14 +5253,14 @@ var APP_CHINESE_ATTRS = { "Esperando que termine la subida":"等待上传完成"
 "Escribirle a Baro":"给 Baro 发消息",
 
 
-"Filtrar destellos":"筛选闪光",
+"Filtrar destellos":"筛选闪光","Filtrar instantes":"筛选瞬间",
 "Flash":"闪光灯",
 
 "Guardar borradores":"保存草稿",
 "Guardar foto":"保存照片",
 "Historial":"历史",
 "Ir al mensaje fijado":"前往置顶消息",
-"Los destellos desaparecen a las 5 horas":"闪光将在 5 小时后消失",
+"Los destellos desaparecen a las 5 horas":"闪光将在 5 小时后消失","Los instantes desaparecen a las 5 horas":"瞬间将在 5 小时后消失",
 "Mensajes temporales":"阅后即焚消息",
 "Mi comunidad":"我的社区",
 "Mi música":"我的音乐",
@@ -5437,7 +5443,7 @@ Object.assign(APP_CHINESE_TEXT, {
 Object.assign(APP_CHINESE_TEXT, { "No se pudo conectar con el servidor de verificación. Revisa tu conexión e inténtalo de nuevo.": "无法连接到验证服务器。请检查你的连接并重试。" });
 
 /* Drex i18n [ZH] — Completado 2026-11-01: mismo lote que PT */
-Object.assign(APP_CHINESE_TEXT, {"+{n} hoy": "今天 +{n}","-50% Halloween": "-50% 万圣节","-50% en todos los planes de Drex+": "Drex+ 所有套餐 -50%","1 vista": "1 次浏览","Acepta la solicitud para poder llamar": "接受请求后才能通话","Activando…": "正在激活…","Actualizar": "更新","Alcance por onda": "波浪触达","Aún no hay canciones. ¡Sube la primera!": "还没有歌曲。上传第一首吧！","Aún no se pudo cargar el perfil. Inténtalo de nuevo en un momento.": "暂时无法加载个人资料。请稍后再试。","Busca a alguien para enviarle esto.": "找一个人把这个发给他。","Buscando contactos frecuentes...": "正在搜索常用联系人...","Buscando...": "正在搜索...","Canciones que votaste": "你投过票的歌曲","Cargando canciones…": "正在加载歌曲…","Cargando comentarios...": "正在加载评论...","Cargando ecos...": "正在加载回声...","Cargando publicaciones...": "正在加载帖子...","Cargar mensajes anteriores": "加载更早的消息","Comentario de {u}": "{u} 的评论","Comentarios que votaste": "你投过票的评论","Comentarios recibidos": "收到的评论","Configuración de llamadas guardada": "通话设置已保存","Contenido multimedia": "媒体内容","Correo actualizado.": "邮箱已更新。","Correo cambiado": "邮箱已更改","Código enviado por SMS.": "验证码已通过短信发送。","Código enviado. Revisa tu correo nuevo.": "验证码已发送。请查看你的新邮箱。","Código enviado. Revisa tu correo.": "验证码已发送。请查看你的邮箱。","Código incorrecto. Inténtalo de nuevo.": "验证码不正确。请重试。","Dejar de silenciar a {u}": "取消静音 {u}","Descubre temas por #tag.": "按 #tag 发现话题。","Destellos de {u} silenciados": "已静音 {u} 的闪光","Ecos recibidos": "收到的回声","El audio es muy corto.": "音频太短。","El correo se verificó pero no se pudo guardar. Revisa tu conexión e inténtalo de nuevo.": "邮箱已验证，但无法保存。请检查连接并重试。","En alza": "上升中","Esa foto es muy pesada (máx 25 MB). Elige una más ligera.": "这张照片太大了（最大 25 MB）。请选择一张更小的。","Escribe algo o crea una votación para programarlo.": "写点什么或创建一个投票来定时发布。","Escribe algo, agrega un GIF, una foto o una nota de voz antes de enviar": "发送前请写点什么，或添加 GIF、照片或语音消息","Escribe el código de 6 dígitos de tu app de autenticación para confirmar el cambio de correo:": "输入身份验证应用中的 6 位数代码，以确认更改邮箱：","Escribe el código de verificación.": "输入验证码。","Escribe primero el correo nuevo.": "请先输入新邮箱。","Escribe tu contraseña actual para confirmar el cambio de correo.": "输入当前密码以确认更改邮箱。","Escribe un correo válido.": "输入有效的邮箱。","Escribe un número válido con código de país, ej. +1 555 123 4567.": "输入带国家代码的有效号码，例如 +1 555 123 4567。","Ese correo ya está en uso por otra cuenta.": "该邮箱已被其他账户使用。","Ese video es muy pesado (máx 300 MB). Elige uno más ligero.": "该视频太大了（最大 300 MB）。请选择一个更小的。","Ese ya es tu correo actual.": "这已经是你当前的邮箱。","Este usuario no acepta llamadas": "该用户不接受通话","Está en otra llamada": "正在另一通通话中","Fecha desconocida": "日期未知","Filtra comentarios ofensivos": "过滤冒犯性评论","Foto de post": "帖子照片","Imagen no disponible": "图片不可用","La programación aún no admite fotos ni videos. Publica normal o quita los adjuntos.": "定时发布暂不支持照片或视频。请正常发布或移除附件。","La sesión del desafío venció. Inicia sesión de nuevo.": "验证会话已过期。请重新登录。","La verificación por SMS aún no está activada en el servidor.": "服务器尚未启用短信验证。","Las llamadas son para chats individuales por ahora": "目前通话仅支持一对一聊天","Llamada rechazada": "通话被拒绝","Los destellos desaparecen a las 5 horas. Toca el botón de abajo para ser la primera persona en compartir uno.": "闪光会在 5 小时后消失。点击下方按钮，成为第一个分享的人。","Mensaje visto · eliminado": "消息已看 · 已删除","Motivo": "原因","No encontramos usuarios.": "找不到用户。","No hay fotos que coincidan.": "没有匹配的照片。","No hay posts que coincidan.": "没有匹配的帖子。","No hay sesión activa.": "没有活动会话。","No puedes llamar a esta cuenta": "你不能呼叫此账户","No se pudieron cargar más seguidores.": "无法加载更多关注者。","No se pudieron cargar más seguidos.": "无法加载更多正在关注。","No se pudo abrir el chat. Inténtalo de nuevo.": "无法打开聊天。请重试。","No se pudo cambiar la cámara": "无法切换摄像头","No se pudo cargar el feed": "无法加载动态","No se pudo cargar tu Pulso. Revisa tu conexión.": "无法加载你的 Pulso。请检查连接。","No se pudo conectar la llamada": "无法接通通话","No se pudo confirmar tu identidad. Inténtalo de nuevo.": "无法确认你的身份。请重试。","No se pudo confirmar tu identidad. Revisa tu contraseña.": "无法确认你的身份。请检查密码。","No se pudo enviar el SMS. Revisa el número.": "无法发送短信。请检查号码。","No se pudo enviar el código. Inténtalo de nuevo.": "无法发送验证码。请重试。","No se pudo iniciar el juego. Revisa tu conexión.": "无法开始游戏。请检查连接。","No se pudo iniciar la grabación.": "无法开始录音。","No se pudo reproducir el audio.": "无法播放音频。","No se pudo subir el audio. Inténtalo de nuevo.": "无法上传音频。请重试。","No se pudo traducir. Revisa tu conexión e inténtalo de nuevo.": "无法翻译。请检查连接并重试。","Número verificado por SMS.": "号码已通过短信验证。","Oferta de Halloween": "万圣节优惠","Palabras ocultas guardadas.": "隐藏词已保存。","Permisos de comentarios guardados.": "评论权限已保存。","Permisos de menciones guardados.": "提及权限已保存。","Permite el acceso al micrófono y la cámara para contestar": "允许访问麦克风和摄像头以接听","Permite el acceso al micrófono y la cámara para llamar": "允许访问麦克风和摄像头以拨打","Permite el micrófono para enviar audios.": "允许使用麦克风发送语音。","Permite el micrófono para grabar audio.": "允许使用麦克风录音。","Por favor escribe algo, agrega una foto, video o GIF, o crea una votación": "请写点什么，添加照片、视频或 GIF，或创建投票","Por favor escribe algo, agrega una foto, video, audio o GIF, o crea una votación": "请写点什么，添加照片、视频、音频或 GIF，或创建投票","Posts más vistos": "浏览最多的帖子","Posts publicados por día": "每日发布的帖子","Precios especiales hasta el 31 de octubre": "特价截至 10 月 31 日","Publica tu primer post y aquí verás cómo resuena.": "发布你的第一个帖子，在这里看它的反响。","Publicación de {u}": "{u} 的帖子","Reintentando…": "正在重试…","Retención": "留存","Revisa tu conexión e inténtalo de nuevo.": "请检查连接并重试。","Se cambió el correo de la cuenta.": "账户邮箱已更改。","Se cambió el correo de tu cuenta.": "你的账户邮箱已更改。","Se retiró tu verificación en dos pasos antigua por seguridad. Actívala de nuevo en el Centro de seguridad.": "出于安全原因，你的旧两步验证已被移除。请在安全中心重新启用。","Silenciar destellos de {u}": "静音 {u} 的闪光","Sin destellos": "暂无闪光","Sin destellos silenciados": "没有被静音的闪光","Sin respuesta": "无应答","Sin resultados": "无结果","Sin resultados para \"{q}\".": "没有与 \"{q}\" 相关的结果。","Sin resultados para tu búsqueda.": "没有与你的搜索相关的结果。","Sin texto": "无文本","Solo acepta llamadas de personas que sigue": "只接受所关注的人的通话","Subiendo audio…": "正在上传音频…","Tendencias": "趋势","Toca otra opción para cambiar tu voto": "点击其他选项以更改你的投票","Todavía no hay Pulso": "暂无 Pulso","Tu actividad de los últimos 7 días": "你最近 7 天的活动","Tu dispositivo no permite grabar audio aquí.": "你的设备不允许在此录音。","Tu verificación en dos pasos antigua se retiró por seguridad. Actívala de nuevo en el Centro de seguridad.": "出于安全原因，你的旧两步验证已被移除。请在安全中心重新启用。","Vistas": "浏览量","Vistas por día": "每日浏览量","Volverás a ver sus destellos": "你会再次看到他的闪光","Voto actualizado": "投票已更新","Votos en votaciones": "投票中的票数","Ya no verás sus destellos": "你不会再看到他的闪光","Ya reportaste esto. Nuestro equipo lo está revisando.": "你已经举报过了。我们的团队正在审核。","Ya tienes una llamada en curso": "你已有一通进行中的通话","[Audio]": "[音频]","en": "英语","obligatorio": "必填","opcional": "选填","pt": "葡萄牙语","quedan {h} h {m} min": "还剩 {h} 小时 {m} 分钟","se quedaron 5+ segundos": "停留了 5 秒以上","vistas": "浏览量","zh": "中文","{n} palabras filtradas": "{n} 个过滤词","{n} posts": "{n} 个帖子","{n} vistas": "{n} 次浏览","¿Unirte al grupo «": "加入群组 «","✓ Correo verificado.": "✓ 邮箱已验证。","✓ Teléfono guardado (sin verificar)": "✓ 电话已保存（未验证）","✓ Teléfono verificado.": "✓ 电话已验证。"});
+Object.assign(APP_CHINESE_TEXT, {"+{n} hoy": "今天 +{n}","-50% Halloween": "-50% 万圣节","-50% en todos los planes de Drex+": "Drex+ 所有套餐 -50%","1 vista": "1 次浏览","Acepta la solicitud para poder llamar": "接受请求后才能通话","Activando…": "正在激活…","Actualizar": "更新","Alcance por onda": "波浪触达","Aún no hay canciones. ¡Sube la primera!": "还没有歌曲。上传第一首吧！","Aún no se pudo cargar el perfil. Inténtalo de nuevo en un momento.": "暂时无法加载个人资料。请稍后再试。","Busca a alguien para enviarle esto.": "找一个人把这个发给他。","Buscando contactos frecuentes...": "正在搜索常用联系人...","Buscando...": "正在搜索...","Canciones que votaste": "你投过票的歌曲","Cargando canciones…": "正在加载歌曲…","Cargando comentarios...": "正在加载评论...","Cargando ecos...": "正在加载回声...","Cargando publicaciones...": "正在加载帖子...","Cargar mensajes anteriores": "加载更早的消息","Comentario de {u}": "{u} 的评论","Comentarios que votaste": "你投过票的评论","Comentarios recibidos": "收到的评论","Configuración de llamadas guardada": "通话设置已保存","Contenido multimedia": "媒体内容","Correo actualizado.": "邮箱已更新。","Correo cambiado": "邮箱已更改","Código enviado por SMS.": "验证码已通过短信发送。","Código enviado. Revisa tu correo nuevo.": "验证码已发送。请查看你的新邮箱。","Código enviado. Revisa tu correo.": "验证码已发送。请查看你的邮箱。","Código incorrecto. Inténtalo de nuevo.": "验证码不正确。请重试。","Dejar de silenciar a {u}": "取消静音 {u}","Descubre temas por #tag.": "按 #tag 发现话题。","Destellos de {u} silenciados": "已静音 {u} 的闪光","Instantes de {u} silenciados":"已静音 {u} 的瞬间","Ecos recibidos": "收到的回声","El audio es muy corto.": "音频太短。","El correo se verificó pero no se pudo guardar. Revisa tu conexión e inténtalo de nuevo.": "邮箱已验证，但无法保存。请检查连接并重试。","En alza": "上升中","Esa foto es muy pesada (máx 25 MB). Elige una más ligera.": "这张照片太大了（最大 25 MB）。请选择一张更小的。","Escribe algo o crea una votación para programarlo.": "写点什么或创建一个投票来定时发布。","Escribe algo, agrega un GIF, una foto o una nota de voz antes de enviar": "发送前请写点什么，或添加 GIF、照片或语音消息","Escribe el código de 6 dígitos de tu app de autenticación para confirmar el cambio de correo:": "输入身份验证应用中的 6 位数代码，以确认更改邮箱：","Escribe el código de verificación.": "输入验证码。","Escribe primero el correo nuevo.": "请先输入新邮箱。","Escribe tu contraseña actual para confirmar el cambio de correo.": "输入当前密码以确认更改邮箱。","Escribe un correo válido.": "输入有效的邮箱。","Escribe un número válido con código de país, ej. +1 555 123 4567.": "输入带国家代码的有效号码，例如 +1 555 123 4567。","Ese correo ya está en uso por otra cuenta.": "该邮箱已被其他账户使用。","Ese video es muy pesado (máx 300 MB). Elige uno más ligero.": "该视频太大了（最大 300 MB）。请选择一个更小的。","Ese ya es tu correo actual.": "这已经是你当前的邮箱。","Este usuario no acepta llamadas": "该用户不接受通话","Está en otra llamada": "正在另一通通话中","Fecha desconocida": "日期未知","Filtra comentarios ofensivos": "过滤冒犯性评论","Foto de post": "帖子照片","Imagen no disponible": "图片不可用","La programación aún no admite fotos ni videos. Publica normal o quita los adjuntos.": "定时发布暂不支持照片或视频。请正常发布或移除附件。","La sesión del desafío venció. Inicia sesión de nuevo.": "验证会话已过期。请重新登录。","La verificación por SMS aún no está activada en el servidor.": "服务器尚未启用短信验证。","Las llamadas son para chats individuales por ahora": "目前通话仅支持一对一聊天","Llamada rechazada": "通话被拒绝","Los destellos desaparecen a las 5 horas. Toca el botón de abajo para ser la primera persona en compartir uno.": "闪光会在 5 小时后消失。点击下方按钮，成为第一个分享的人。","Los instantes desaparecen a las 5 horas. Toca el botón de abajo para ser la primera persona en compartir uno.":"瞬间会在 5 小时后消失。点击下方按钮，成为第一个分享的人。","Mensaje visto · eliminado": "消息已看 · 已删除","Motivo": "原因","No encontramos usuarios.": "找不到用户。","No hay fotos que coincidan.": "没有匹配的照片。","No hay posts que coincidan.": "没有匹配的帖子。","No hay sesión activa.": "没有活动会话。","No puedes llamar a esta cuenta": "你不能呼叫此账户","No se pudieron cargar más seguidores.": "无法加载更多关注者。","No se pudieron cargar más seguidos.": "无法加载更多正在关注。","No se pudo abrir el chat. Inténtalo de nuevo.": "无法打开聊天。请重试。","No se pudo cambiar la cámara": "无法切换摄像头","No se pudo cargar el feed": "无法加载动态","No se pudo cargar tu Pulso. Revisa tu conexión.": "无法加载你的 Pulso。请检查连接。","No se pudo conectar la llamada": "无法接通通话","No se pudo confirmar tu identidad. Inténtalo de nuevo.": "无法确认你的身份。请重试。","No se pudo confirmar tu identidad. Revisa tu contraseña.": "无法确认你的身份。请检查密码。","No se pudo enviar el SMS. Revisa el número.": "无法发送短信。请检查号码。","No se pudo enviar el código. Inténtalo de nuevo.": "无法发送验证码。请重试。","No se pudo iniciar el juego. Revisa tu conexión.": "无法开始游戏。请检查连接。","No se pudo iniciar la grabación.": "无法开始录音。","No se pudo reproducir el audio.": "无法播放音频。","No se pudo subir el audio. Inténtalo de nuevo.": "无法上传音频。请重试。","No se pudo traducir. Revisa tu conexión e inténtalo de nuevo.": "无法翻译。请检查连接并重试。","Número verificado por SMS.": "号码已通过短信验证。","Oferta de Halloween": "万圣节优惠","Palabras ocultas guardadas.": "隐藏词已保存。","Permisos de comentarios guardados.": "评论权限已保存。","Permisos de menciones guardados.": "提及权限已保存。","Permite el acceso al micrófono y la cámara para contestar": "允许访问麦克风和摄像头以接听","Permite el acceso al micrófono y la cámara para llamar": "允许访问麦克风和摄像头以拨打","Permite el micrófono para enviar audios.": "允许使用麦克风发送语音。","Permite el micrófono para grabar audio.": "允许使用麦克风录音。","Por favor escribe algo, agrega una foto, video o GIF, o crea una votación": "请写点什么，添加照片、视频或 GIF，或创建投票","Por favor escribe algo, agrega una foto, video, audio o GIF, o crea una votación": "请写点什么，添加照片、视频、音频或 GIF，或创建投票","Posts más vistos": "浏览最多的帖子","Posts publicados por día": "每日发布的帖子","Precios especiales hasta el 31 de octubre": "特价截至 10 月 31 日","Publica tu primer post y aquí verás cómo resuena.": "发布你的第一个帖子，在这里看它的反响。","Publicación de {u}": "{u} 的帖子","Reintentando…": "正在重试…","Retención": "留存","Revisa tu conexión e inténtalo de nuevo.": "请检查连接并重试。","Se cambió el correo de la cuenta.": "账户邮箱已更改。","Se cambió el correo de tu cuenta.": "你的账户邮箱已更改。","Se retiró tu verificación en dos pasos antigua por seguridad. Actívala de nuevo en el Centro de seguridad.": "出于安全原因，你的旧两步验证已被移除。请在安全中心重新启用。","Silenciar destellos de {u}": "静音 {u} 的闪光","Silenciar instantes de {u}":"静音 {u} 的瞬间","Sin destellos": "暂无闪光","Sin instantes":"暂无瞬间","Sin destellos silenciados": "没有被静音的闪光","Sin instantes silenciados":"没有被静音的瞬间","Sin respuesta": "无应答","Sin resultados": "无结果","Sin resultados para \"{q}\".": "没有与 \"{q}\" 相关的结果。","Sin resultados para tu búsqueda.": "没有与你的搜索相关的结果。","Sin texto": "无文本","Solo acepta llamadas de personas que sigue": "只接受所关注的人的通话","Subiendo audio…": "正在上传音频…","Tendencias": "趋势","Toca otra opción para cambiar tu voto": "点击其他选项以更改你的投票","Todavía no hay Pulso": "暂无 Pulso","Tu actividad de los últimos 7 días": "你最近 7 天的活动","Tu dispositivo no permite grabar audio aquí.": "你的设备不允许在此录音。","Tu verificación en dos pasos antigua se retiró por seguridad. Actívala de nuevo en el Centro de seguridad.": "出于安全原因，你的旧两步验证已被移除。请在安全中心重新启用。","Vistas": "浏览量","Vistas por día": "每日浏览量","Volverás a ver sus destellos": "你会再次看到他的闪光","Volverás a ver sus instantes":"你会再次看到他的瞬间","Voto actualizado": "投票已更新","Votos en votaciones": "投票中的票数","Ya no verás sus destellos": "你不会再看到他的闪光","Ya no verás sus instantes":"你不会再看到他的瞬间","Ya reportaste esto. Nuestro equipo lo está revisando.": "你已经举报过了。我们的团队正在审核。","Ya tienes una llamada en curso": "你已有一通进行中的通话","[Audio]": "[音频]","en": "英语","obligatorio": "必填","opcional": "选填","pt": "葡萄牙语","quedan {h} h {m} min": "还剩 {h} 小时 {m} 分钟","se quedaron 5+ segundos": "停留了 5 秒以上","vistas": "浏览量","zh": "中文","{n} palabras filtradas": "{n} 个过滤词","{n} posts": "{n} 个帖子","{n} vistas": "{n} 次浏览","¿Unirte al grupo «": "加入群组 «","✓ Correo verificado.": "✓ 邮箱已验证。","✓ Teléfono guardado (sin verificar)": "✓ 电话已保存（未验证）","✓ Teléfono verificado.": "✓ 电话已验证。"});
 
 Object.assign(APP_CHINESE_TEXT, {"Ignorar": "忽略", "El mensaje original ya no está disponible": "原消息已不可用", "{a} de {b}": "第 {a} 条，共 {b} 条", "Mensajes de personas que no sigues. Acepta para responder.": "来自你未关注的人的消息。接受后即可回复。"});
 
