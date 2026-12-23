@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),fallback=fs.readFileSync(path.join(__dirname,'../404.html'),'utf8');
+assert.equal(fallback,html);
+const search=html.slice(html.indexOf('<div id="search-view"'),html.indexOf('<div id="profile-view"'));
+assert(!/baro/i.test(search),'search must have no Baro branding or activation');
+assert(!html.includes('id="baro-view"'));
+assert(!html.includes('path:"baro",view:'));
+assert(html.includes('path:"buscar",view:"search-view"'));
+assert(search.includes('id="search-input"'));
+assert(search.includes('clearSearchInput()'));
+assert(search.includes('selectSearchCatChip('));
+assert(html.includes('id="help-ai"'),'separate support remains');
+const fn=html.match(/function baroOpenView\(\)\{return false\}/)[0];
+assert.equal(vm.runInNewContext(fn+';baroOpenView()'),false);
+console.log('Buscar conserva sus controles; Baro no tiene entrada, vista ni ruta. 404 idéntico: OK');
