@@ -11,7 +11,7 @@ assert.equal((html.match(/id="drex-snap-tray"/g)||[]).length,1);
 assert(inbox.indexOf('id="drex-snap-tray"')<inbox.indexOf('id="chat-conversations-list"'));
 assert(!html.includes('id="drex-snap-file"'));
 assert.match(block('function openChatInboxView(){','async function _markAllChatsRead'),/drexSnapLoadTray\(\)/);
-assert.match(block('function drexSnapCanView(){','function drexSnapMe()'),/effectivePlan\(\)/);
+assert(!block('function drexSnapCanView(){','function drexSnapMe()').includes("DrexPlus"));
 class El {
  constructor(){this.children=[];this.attrs={};this.listeners={};this.classList={add:()=>{},remove:()=>{},contains:()=>false};this.style={}}
  appendChild(n){this.children.push(n)} replaceChildren(){this.children=[]}
@@ -22,14 +22,14 @@ let uid='me',plus=true,next=0,reloads=0,reply=null,sheet=null;
 const now=Date.now(), records={'snapshots/legacy':{a:'me',img:1,expiresAt:now+99999},'userSnapshots/me/legacy':{t:1},'snapshots/other':{a:'friend',type:'text',text:'Hola',expiresAt:now+99999}};const writes=[];
 function val(p){if(Object.hasOwn(records,p))return records[p];let out={};for(const [k,v] of Object.entries(records))if(k.startsWith(p+'/')&&!k.slice(p.length+1).includes('/'))out[k.slice(p.length+1)]=v;return out}
 function ref(p){return {key:p.split('/').pop(),set:async v=>{writes.push(p);records[p]=v},remove:async()=>{writes.push('delete:'+p);delete records[p]},once:async()=>({val:()=>val(p)}),push:()=>ref(p+'/n'+(++next))}}
-const context={console,Date,Promise,Map,Set,Array,Object,JSON,Math,document:{getElementById:get,createElement:()=>new El()},drexSnapMe:()=>uid,drexSnapCanView:()=>plus,drexSnapDb:()=>({ref}),DREX_SNAP_TTL_MS:5*3600*1000,_snapAuthorSnaps:{},_snapAuthorCache:{me:{name:'Yo',ava:''},friend:{name:'Amigo',ava:''}},_CHAT_DEFAULT_AVATAR:'default',getSafeMediaUrlRaw:()=>'',appT:x=>x,showMiniToast:()=>{},drexSnapLoadTray:()=>reloads++,drexSnapIsExpired:s=>s.expiresAt<Date.now(),drexConfirm:async()=>true,openChatRoomFromInbox:id=>reply=id,drexSnapToggleMute:()=>{}};
+const context={console,Date,Promise,Map,Set,Array,Object,JSON,Math,document:{getElementById:get,createElement:()=>new El()},drexSnapMe:()=>uid,DrexPlus:{effectivePlan:()=>plus?"monthly":null},drexSnapDb:()=>({ref}),DREX_SNAP_TTL_MS:5*3600*1000,_snapAuthorSnaps:{},_snapAuthorCache:{me:{name:'Yo',ava:''},friend:{name:'Amigo',ava:''}},_CHAT_DEFAULT_AVATAR:'default',getSafeMediaUrlRaw:()=>'',appT:x=>x,showMiniToast:()=>{},drexSnapLoadTray:()=>reloads++,drexSnapIsExpired:s=>s.expiresAt<Date.now(),drexConfirm:async()=>true,openChatRoomFromInbox:id=>reply=id,drexSnapToggleMute:()=>{}};
 context.window=context;context.DrexSheet={show:v=>sheet=v};vm.createContext(context);
-vm.runInContext(block('function drexInstantNormalize','function drexSnapLoadImage')+block('function drexSnapRenderTray(','function drexSnapRenderSkeleton(')+block('function drexSnapOpenAuthor(','function drexSnapOpenViewer('),context);
+vm.runInContext(block('function drexSnapCanView(){','function drexSnapMe()')+block('function drexInstantNormalize','function drexSnapLoadImage')+block('function drexSnapRenderTray(','function drexSnapRenderSkeleton(')+block('function drexSnapOpenAuthor(','function drexSnapOpenViewer('),context);
 (async()=>{
  assert.equal(context.drexInstantNormalize('  hola\nqué tal  '),'hola qué tal');
  assert.equal(Array.from(context.drexInstantNormalize('😀'.repeat(80))).length,60);
  assert.equal(await context.drexInstantPublish('   '),false);
- plus=false;assert.equal(await context.drexInstantPublish('no permitido'),false);assert.equal(writes.length,0);plus=true;
+ plus=false;uid=null;assert.equal(await context.drexInstantPublish('sin sesión'),false);assert.equal(writes.length,0);uid='me';assert.equal(context.drexSnapCanView(),true);
  assert.equal(await context.drexInstantPublish('Primer instante'),true);assert.equal(records['snapshots/n1'].text,'Primer instante');assert.equal(records['snapshots/n1'].type,'text');assert(!('img' in records['snapshots/n1']));assert.equal(records['snapshots/n1'].expiresAt-records['snapshots/n1'].createdAt,5*3600*1000);assert(records['snapshots/legacy']);
  assert.equal(await context.drexInstantPublish('Segundo instante'),true);assert(!records['snapshots/n1']);assert.equal(records['snapshots/n2'].text,'Segundo instante');assert(records['snapshots/legacy']);assert(records['snapshots/other']);
  const me={...records['snapshots/n2'],id:'n2'},friend={...records['snapshots/other'],id:'other'};
@@ -39,5 +39,5 @@ vm.runInContext(block('function drexInstantNormalize','function drexSnapLoadImag
  context.drexSnapOpenAuthor('me');assert.equal(sheet.title,'Tu instante');assert.equal(sheet.actions.length,2);
  await context.drexInstantDelete(me);assert(!records['snapshots/n2']);assert(records['snapshots/legacy']);assert(records['snapshots/other']);assert(reloads>=3);
  assert(!writes.some(w=>w.includes('snapImages')));
- console.log('Instantes: ubicación, 60 caracteres, permisos Plus, texto, expiración, sustitución, respuesta, eliminación e imágenes antiguas: OK');
+ console.log('Instantes: ubicación, 60 caracteres, acceso gratis con sesión, texto, expiración, sustitución, respuesta, eliminación e imágenes antiguas: OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
