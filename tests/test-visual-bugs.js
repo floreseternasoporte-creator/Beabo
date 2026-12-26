@@ -26,9 +26,11 @@ check('al cerrar comentarios se refrescan las respuestas', html.includes('drexPe
 
 // Buscar
 check('tendencias usan el índice local de ondas (sin lecturas extra)', html.includes('function drexRenderSearchTrends(') && html.includes('ondaIndex.trending(Date.now())') && html.includes('id="search-trends-list"'));
-check('estado vacío de tendencias', html.includes('appT("Sin tendencias todavía")'));
+check('estado vacío de tendencias', html.includes('appT("Aún no hay tendencias")'));
 check('recientes con botón quitar', html.includes('function removeRecentSearch(') && html.includes('appT("Quitar de recientes")'));
-check('estado vacío de resultados reutilizable', html.includes('function drexSearchEmptyHTML(') && (html.match(/drexSearchEmptyHTML\(appT\("No hay (posts|cuentas|fotos) que coincidan\."\)\)/g) || []).length === 3);
+check('estado vacío de resultados reutilizable', html.includes('function drexSearchEmptyHTML(')
+  && ['cuentas','fotos'].every(kind => html.includes('drexSearchEmptyHTML(appT("No hay '+kind+' que coincidan."))'))
+  && html.includes('drexSearchEmptyHTML(appT("No hay posts que coincidan."),{hint:drexPostSearchEmptyHint()})'));
 
 // i18n: las claves nuevas existen en los 6 idiomas
 const keys = ['Respuestas', 'Contenido multimedia', 'Escribe tu respuesta…', 'Aún no hay respuestas', 'Sé la primera persona en responder.', 'Ver todas las respuestas', 'No se pudieron cargar las respuestas.', 'Revisa la ortografía o prueba con otras palabras.', 'Quitar de recientes'];
