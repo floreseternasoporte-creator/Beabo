@@ -2,7 +2,7 @@
 
 var APP_KOREAN_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"순간을 불러오지 못했어요. 다시 시도해 주세요.",
-"Tu instante":"내 순간",
+"Tu instante":"내 순간","Invitación a feed en común":"공통 피드 초대",
 "¿Qué tienes en mente?":"무슨 생각을 하고 있나요?",
 "Disponible durante 5 horas":"5시간 동안 표시",
 "Escribe un instante…":"순간을 작성하세요…",

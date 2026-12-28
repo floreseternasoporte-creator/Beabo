@@ -2,7 +2,7 @@
 
 var APP_PORTUGUESE_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"Não foi possível carregar os instantes. Tente novamente.",
-"Tu instante":"Seu instante",
+"Tu instante":"Seu instante","Invitación a feed en común":"Convite para feed em comum",
 "¿Qué tienes en mente?":"No que você está pensando?",
 "Disponible durante 5 horas":"Disponível por 5 horas",
 "Escribe un instante…":"Escreva um instante…",

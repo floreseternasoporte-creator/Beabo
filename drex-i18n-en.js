@@ -13,7 +13,7 @@
  * ================================================================ */
 var APP_ENGLISH_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"Could not load moments. Try again.",
-"Tu instante":"Your moment",
+"Tu instante":"Your moment","Invitación a feed en común":"Shared feed invite",
 "¿Qué tienes en mente?":"What’s on your mind?",
 "Disponible durante 5 horas":"Available for 5 hours",
 "Escribe un instante…":"Write a moment…",

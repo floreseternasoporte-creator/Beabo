@@ -3,7 +3,7 @@
 /* C290: francés y coreano completos (FR/KO). */
 var APP_FRENCH_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"Impossible de charger les instants. Réessaie.",
-"Tu instante":"Ton instant",
+"Tu instante":"Ton instant","Invitación a feed en común":"Invitation à un fil commun",
 "¿Qué tienes en mente?":"À quoi penses-tu ?",
 "Disponible durante 5 horas":"Disponible pendant 5 heures",
 "Escribe un instante…":"Écris un instant…",

@@ -3,7 +3,7 @@
 /* C289: japonés completo (JA) — mismo set de claves que EN/ZH/PT. */
 var APP_JAPANESE_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"ひとことを読み込めませんでした。もう一度お試しください。",
-"Tu instante":"あなたのひとこと",
+"Tu instante":"あなたのひとこと","Invitación a feed en común":"共通フィードへの招待",
 "¿Qué tienes en mente?":"今、何を考えていますか？",
 "Disponible durante 5 horas":"5時間表示されます",
 "Escribe un instante…":"ひとことを書こう…",

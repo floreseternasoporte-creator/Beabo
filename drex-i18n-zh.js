@@ -2,7 +2,7 @@
 
 var APP_CHINESE_TEXT = {
 "No se pudieron cargar los instantes. Inténtalo de nuevo.":"无法加载瞬间，请重试。",
-"Tu instante":"你的瞬间",
+"Tu instante":"你的瞬间","Invitación a feed en común":"共同动态邀请",
 "¿Qué tienes en mente?":"你在想什么？",
 "Disponible durante 5 horas":"5 小时内可见",
 "Escribe un instante…":"写下一个瞬间…",
