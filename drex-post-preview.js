@@ -109,7 +109,16 @@
     if (avatarSrc && avatar.getAttribute('src') !== avatarSrc) avatar.src = avatarSrc;
     else if (!avatarSrc) avatar.removeAttribute('src');
     const audience = get('note-audience-selector')?.selectedOptions[0];
-    label('drex-preview-audience', audience?.textContent.trim());
+    const group = get('note-group-selector');
+    const replies = get('note-reply-selector');
+    const warnings = get('compose-warning-value')?.textContent.trim();
+    const details = [
+      group?.value ? group.selectedOptions[0]?.textContent.trim() : '',
+      audience?.textContent.trim(),
+      replies?.selectedOptions[0]?.textContent.trim(),
+      warnings
+    ].filter(Boolean);
+    label('drex-preview-audience', details.join(' · '));
     const tag = get('note-flair-row')?.querySelector('.note-flair-chip[aria-pressed="true"]');
     label('drex-preview-tag', tag?.textContent.trim());
 
